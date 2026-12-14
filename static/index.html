@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RYYN-1 Forest Intelligence Mesh</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>RYYN-1 Forest Intelligence Mesh</h1>
+        <p class="subtitle">Nilgiris Core Prototype · Event-Driven MEMS Sleep/Wake · Modular Hooks · Hour-12 Fog Resilience</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="mode-pill" class="pill pill-clear">CLEAR_MULTIMODAL</span>
+      <span id="sim-clock" class="clock-chip">Tick 0 · 10:30 IST</span>
+      <button id="btn-tick" class="btn btn-secondary">+15m Tick</button>
+      <button id="btn-autotick" class="btn btn-secondary" data-running="false">Auto-Tick: OFF</button>
+      <button id="btn-reset-demo" class="btn btn-secondary">Reset Demo</button>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi-card">
+      <span class="kpi-label">Active Mesh Pods</span>
+      <strong id="kpi-online" class="kpi-value">10 / 10</strong>
+      <span id="kpi-sleeping" class="kpi-sub">10 in MEMS Deep Sleep (1.2 mW)</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Fleet Avg Battery</span>
+      <strong id="kpi-battery" class="kpi-value">81.7%</strong>
+      <span id="kpi-solar" class="kpi-sub">Solar harvesting active</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Total Edge Wakes</span>
+      <strong id="kpi-wakes" class="kpi-value">0</strong>
+      <span class="kpi-sub">Deep sleep saves ~99% idle energy</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Registered Hook Plugins</span>
+      <strong id="kpi-plugins" class="kpi-value">1</strong>
+      <span class="kpi-sub">Pyro-Guard &amp; CorridorPulse slots ready</span>
+    </div>
+  </section>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" data-tab="mesh">Live Mesh &amp; MEMS Wake</button>
+    <button class="tab-btn" data-tab="fog">Hour 12: Fog &amp; Degradation</button>
+    <button class="tab-btn" data-tab="cost">Cost &amp; Scale Calculator</button>
+    <button class="tab-btn" data-tab="hooks">Extension Hooks &amp; Bus</button>
+  </nav>
+
+  <main class="workspace">
+    <!-- TAB 1: LIVE MESH & MEMS WAKE -->
+    <section id="tab-mesh" class="tab-panel active">
+      <div class="grid-two-wide">
+        <div class="card map-card">
+          <div class="card-head">
+            <div>
+              <h2>Nilgiris RYYN-1 Topographic Mesh Map</h2>
+              <p class="muted">SRTM shaded relief + 100m contours + OSM ghat roads · Drag to pan, scroll to zoom, click pod to select</p>
+            </div>
+            <div class="legend">
+              <span><i class="dot sleep"></i>MEMS Sleep</span>
+              <span><i class="dot active"></i>AI Wake</span>
+              <span><i class="dot tamper"></i>Tamper</span>
+              <span><i class="dot offline"></i>Offline</span>
+              <span><i class="dot gw"></i>LoRa GW</span>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="nilgiris-map" width="880" height="520"></canvas>
+            <div class="map-hud-layers">
+              <label class="hud-check"><input type="checkbox" id="lyr-terrain" checked /> Terrain Relief</label>
+              <label class="hud-check"><input type="checkbox" id="lyr-tiles" checked /> Tile Labels</label>
+              <label class="hud-check"><input type="checkbox" id="lyr-roads" checked /> Roads &amp; Towns</label>
+              <label class="hud-check"><input type="checkbox" id="lyr-links" checked /> LoRa Links</label>
+              <label class="hud-check"><input type="checkbox" id="lyr-radii" checked /> Coverage</label>
+            </div>
+            <div class="map-hud-zoom">
+              <button id="btn-zoom-in" class="hud-btn" title="Zoom In">+</button>
+              <button id="btn-zoom-out" class="hud-btn" title="Zoom Out">&minus;</button>
+              <button id="btn-zoom-reset" class="hud-btn" title="Reset View">Reset</button>
+            </div>
+            <div id="map-coords" class="map-hud-coords">11.515°N, 76.625°E</div>
+            <div id="map-tooltip" class="map-tooltip hidden"></div>
+          </div>
+          <div class="inject-bar">
+            <div class="target-select">
+              <label for="target-node-select">Target Pod:</label>
+              <select id="target-node-select"></select>
+            </div>
+            <div class="inject-buttons">
+              <button class="btn btn-danger" data-trigger="gunshot_poaching">Inject Gunshot (TDOA)</button>
+              <button class="btn btn-warn" data-trigger="heat_fire_anomaly">Inject Heat / Smoke</button>
+              <button class="btn btn-info" data-trigger="wildlife_anomaly">Inject Wildlife Anomaly</button>
+              <button class="btn btn-tamper" data-trigger="anti_tamper">Trigger Anti-Tamper</button>
+            </div>
+          </div>
+          <div id="sample-media-bar" class="sample-bar hidden">
+            <span class="muted">Real Offline AI Check (ooty-hacks-prep):</span>
+            <select id="sample-media-select"></select>
+            <button id="btn-run-sample" class="btn btn-secondary">Run Offline ML Through Wake Pipeline</button>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>Event-Driven MEMS → Wake Pipeline</h2>
+              <span class="badge">2.5s RAM Ring Buffer</span>
+            </div>
+            <ol id="pipeline-steps" class="pipeline-list"></ol>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Selected Pod Hardware &amp; Power</h2>
+              <div style="display:flex;gap:6px;">
+                <button id="btn-toggle-offline" class="btn btn-tiny-sec">Toggle Offline</button>
+                <button id="btn-reset-tamper" class="btn btn-tiny hidden">Re-Arm Lock</button>
+              </div>
+            </div>
+            <div id="node-inspector" class="inspector-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Live Alert Feed</h2>
+              <span id="alert-count" class="badge">0 alerts</span>
+            </div>
+            <div id="alert-feed" class="alert-feed"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Fleet Telemetry Matrix (Mounting, Canopy Shade, Solar Harvest &amp; Wake State)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pod ID</th>
+                <th>Location / Zone</th>
+                <th>Mount Geometry</th>
+                <th>Canopy Shade</th>
+                <th>Power State</th>
+                <th>Battery</th>
+                <th>Solar / Draw</th>
+                <th>Sensors &amp; Lock</th>
+                <th>Wakes</th>
+              </tr>
+            </thead>
+            <tbody id="nodes-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HOUR 12 FOG & DEGRADATION -->
+    <section id="tab-fog" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-head">
+            <h2>Hour 12 Twist Simulator ("The Fog Descends")</h2>
+          </div>
+          <div class="preset-row">
+            <button class="btn btn-secondary" data-preset="clear_morning">Clear Nilgiri Morning</button>
+            <button class="btn btn-warn" data-preset="fog_descends">Hour 12: The Fog Descends</button>
+            <button class="btn btn-danger" data-preset="dry_fire_afternoon">Dry Gusty Fire Afternoon</button>
+          </div>
+
+          <div class="slider-grid">
+            <label>Visibility (m): <strong id="val-vis">1600</strong>
+              <input id="inp-vis" type="range" min="20" max="3000" step="10" value="1600" />
+            </label>
+            <label>Cloud Cover (%): <strong id="val-cloud">45</strong>
+              <input id="inp-cloud" type="range" min="0" max="100" step="1" value="45" />
+            </label>
+            <label>Rain / Mist (%): <strong id="val-mist">15</strong>
+              <input id="inp-mist" type="range" min="0" max="100" step="1" value="15" />
+            </label>
+            <label>Extra Canopy Shade Bias (%): <strong id="val-shade">0</strong>
+              <input id="inp-shade" type="range" min="-20" max="40" step="1" value="0" />
+            </label>
+            <label>Node Dropout (%): <strong id="val-dropout">0</strong>
+              <input id="inp-dropout" type="range" min="0" max="60" step="10" value="0" />
+            </label>
+            <label>Time of Day (hr): <strong id="val-hour">10.5</strong>
+              <input id="inp-hour" type="range" min="0" max="23.5" step="0.5" value="10.5" />
+            </label>
+            <label>Wind Speed (km/h): <strong id="val-wind">11</strong>
+              <input id="inp-wind" type="range" min="0" max="60" step="1" value="11" />
+            </label>
+            <label>Ambient Temp (°C): <strong id="val-temp">15.5</strong>
+              <input id="inp-temp" type="range" min="2" max="38" step="0.5" value="15.5" />
+            </label>
+          </div>
+          <button id="btn-apply-env" class="btn btn-info">Apply Environmental Conditions</button>
+        </div>
+
+        <div class="side-stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>Dynamic Modality Fusion Weights</h2>
+              <span id="fusion-mode-badge" class="badge">CLEAR_MULTIMODAL</span>
+            </div>
+            <p id="fusion-rationale" class="muted"></p>
+            <div id="weight-bars" class="weight-bars"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Fleet Solar Harvest vs Power Draw Trend</h2>
+            </div>
+            <svg id="power-chart" viewBox="0 0 540 180" class="power-svg"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COST & SCALE CALCULATOR -->
+    <section id="tab-cost" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-head">
+            <h2>Configurable Cost &amp; Scale Parameters</h2>
+          </div>
+          <div class="form-grid">
+            <label>Deployment Topology
+              <select id="cost-topology">
+                <option value="hybrid_border_plus_sparse">Hybrid (Border Virtual Fence + Sparse Interior)</option>
+                <option value="corridor_fence">1D Corridor / Virtual Fence</option>
+                <option value="2d_grid">Full 2D Uniform Grid</option>
+              </select>
+            </label>
+            <label>Unit Cost per RYYN-1 Pod (₹)
+              <input id="cost-unit" type="number" min="2000" max="100000" step="500" value="15000" />
+            </label>
+            <label>Grid / Fence Spacing (meters): <strong id="val-spacing">250</strong>m
+              <input id="cost-spacing" type="range" min="50" max="600" step="10" value="250" />
+            </label>
+            <label>Sensor Coverage Radius (meters): <strong id="val-radius">150</strong>m
+              <input id="cost-radius" type="range" min="50" max="400" step="10" value="150" />
+            </label>
+            <label>Target Reserve Area (km²): <strong id="val-area">12</strong> km²
+              <input id="cost-area" type="range" min="1" max="100" step="1" value="12" />
+            </label>
+            <label>High-Risk Border / Corridor Length (km): <strong id="val-corridor">15</strong> km
+              <input id="cost-corridor" type="range" min="1" max="80" step="1" value="15" />
+            </label>
+            <label>LoRa Gateway Cost (₹)
+              <input id="cost-gw" type="number" min="0" max="100000" step="1000" value="18000" />
+            </label>
+            <label>Expected Wakes / Pod / Day: <strong id="val-daily-wakes">24</strong>
+              <input id="cost-wakes" type="range" min="2" max="150" step="2" value="24" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Fleet Sizing, Budget &amp; TDOA Feasibility</h2>
+            <span id="tdoa-badge" class="badge">Checking...</span>
+          </div>
+          <div id="cost-output" class="cost-grid"></div>
+          <p id="tdoa-note" class="note-box"></p>
+          <ul id="cost-notes" class="bullet-notes"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: EXTENSION HOOKS & EVENT BUS -->
+    <section id="tab-hooks" class="tab-panel">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-head">
+            <h2>Plugin Interface Architecture (`RYYNExtensionPlugin`)</h2>
+          </div>
+          <p class="muted">
+            Core RYYN-1 emits typed events without hardcoding downstream mission analytics. Future modules attach cleanly via
+            <code>PluginEventBus.register(plugin)</code>:
+          </p>
+          <div class="future-slots">
+            <div class="slot-card">
+              <div class="slot-head">
+                <strong>Pyro-Guard (Future Module Slot)</strong>
+                <span class="badge">Unattached by Design</span>
+              </div>
+              <p class="muted">Subscribes to <code>on_fire_event(FireAnomalyEvent)</code> + <code>on_environment_update</code> for wildfire spread forecasting and approach routing.</p>
+            </div>
+            <div class="slot-card">
+              <div class="slot-head">
+                <strong>CorridorPulse (Future Module Slot)</strong>
+                <span class="badge">Unattached by Design</span>
+              </div>
+              <p class="muted">Subscribes to <code>on_wildlife_detection(WildlifeDetectionEvent)</code> for 30-min animal trajectory prediction &amp; village alerts.</p>
+            </div>
+          </div>
+          <h3>Active Subscribers</h3>
+          <div id="plugin-list" class="plugin-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Live Event Bus Hook Trace</h2>
+          </div>
+          <div id="hook-trace" class="hook-trace"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

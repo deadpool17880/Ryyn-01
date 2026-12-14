@@ -1,0 +1,21 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Large model weights / local caches (keep repo lightweight)
+models/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
