@@ -229,6 +229,8 @@ def test_fastapi_endpoints_end_to_end() -> None:
     ctx = client.get("/api/map/context").json()
     assert ctx["terrain_available"] is True
     assert len(ctx["roads"]) > 100
+    assert len(ctx["reserves"]) >= 4
+    assert len(ctx["waterbodies"]) >= 4
     assert client.get("/api/map/terrain.png").headers["content-type"] == "image/png"
     assert client.get("/tiles/11/1460/955.png").headers["content-type"] == "image/png"
     assert client.get("/api/samples").status_code == 200

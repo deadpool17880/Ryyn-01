@@ -163,6 +163,9 @@ def create_app() -> FastAPI:
         settlements: list[dict[str, Any]] = []
         peaks: list[dict[str, Any]] = []
         roads: list[dict[str, Any]] = []
+        reserves: list[dict[str, Any]] = []
+        waterbodies: list[dict[str, Any]] = []
+        waterways: list[dict[str, Any]] = []
 
         compact_osm = BUNDLED_DATA_DIR / "nilgiris_osm_compact.json"
         if compact_osm.exists():
@@ -171,6 +174,9 @@ def create_app() -> FastAPI:
                 settlements = osm.get("settlements", [])
                 peaks = osm.get("peaks", [])
                 roads = osm.get("roads", [])
+                reserves = osm.get("reserves", [])
+                waterbodies = osm.get("waterbodies", [])
+                waterways = osm.get("waterways", [])
             except Exception:
                 pass
         else:
@@ -197,7 +203,14 @@ def create_app() -> FastAPI:
                                 pts = [[c[1], c[0]] for c in coords[::step]]
                                 if [coords[-1][1], coords[-1][0]] != pts[-1]:
                                     pts.append([coords[-1][1], coords[-1][0]])
-                                roads.append({"highway": props.get("highway"), "name": props.get("name"), "pts": pts})
+                                roads.append(
+                                    {
+                                        "highway": props.get("highway"),
+                                        "name": props.get("name"),
+                                        "ref": props.get("ref"),
+                                        "pts": pts,
+                                    }
+                                )
                 except Exception:
                     pass
 
@@ -208,6 +221,9 @@ def create_app() -> FastAPI:
             "settlements": settlements,
             "peaks": peaks,
             "roads": roads,
+            "reserves": reserves,
+            "waterbodies": waterbodies,
+            "waterways": waterways,
         }
 
     @app.get("/tiles/{z}/{x}/{y}.png")

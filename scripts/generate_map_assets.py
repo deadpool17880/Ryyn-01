@@ -154,10 +154,22 @@ def build_compact_osm_and_weather() -> None:
                 last = [round(coords[-1][1], 5), round(coords[-1][0], 5)]
                 if pts[-1] != last:
                     pts.append(last)
-                roads.append({"highway": hw, "name": props.get("name"), "pts": pts})
+                roads.append({"highway": hw, "name": props.get("name"), "ref": props.get("ref"), "pts": pts})
 
         compact_path = OUT_DATA / "nilgiris_osm_compact.json"
-        compact_path.write_text(json.dumps({"settlements": settlements, "peaks": peaks, "roads": roads}))
+        existing_compact = json.loads(compact_path.read_text()) if compact_path.exists() else {}
+        compact_path.write_text(
+            json.dumps(
+                {
+                    "settlements": settlements,
+                    "peaks": peaks,
+                    "roads": roads,
+                    "reserves": existing_compact.get("reserves", []),
+                    "waterbodies": existing_compact.get("waterbodies", []),
+                    "waterways": existing_compact.get("waterways", []),
+                }
+            )
+        )
         print(
             f"Saved {compact_path} ({compact_path.stat().st_size / 1024:.1f} KB): "
             f"{len(roads)} roads, {len(settlements)} settlements, {len(peaks)} peaks"

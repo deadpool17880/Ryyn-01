@@ -1,57 +1,90 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RYYN-1 Forest Intelligence Mesh</title>
+  <title>RYYN-1 Forest Intelligence Mesh · Nilgiris</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
+<body class="is-loading">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-dot"></div>
+      <div class="brand-mark" aria-hidden="true">
+        <span class="brand-dot"></span>
+      </div>
       <div>
-        <h1>RYYN-1 Forest Intelligence Mesh</h1>
-        <p class="subtitle">Nilgiris Core Prototype · Event-Driven MEMS Sleep/Wake · Modular Hooks · Hour-12 Fog Resilience</p>
+        <div class="brand-row">
+          <h1>RYYN-1 Forest Intelligence Mesh</h1>
+          <span class="mission-chip">Nilgiris Core</span>
+        </div>
+        <p class="subtitle">Event-Driven MEMS Sleep/Wake · Macro FIRMS ↔ Micro Correlation · Hour-12 Fog Resilience</p>
       </div>
     </div>
+
     <div class="topbar-actions">
       <span id="mode-pill" class="pill pill-clear">CLEAR_MULTIMODAL</span>
       <span id="sim-clock" class="clock-chip">Tick 0 · 10:30 IST</span>
-      <button id="btn-tick" class="btn btn-secondary">+15m Tick</button>
-      <button id="btn-autotick" class="btn btn-secondary" data-running="false">Auto-Tick: OFF</button>
-      <button id="btn-reset-demo" class="btn btn-secondary">Reset Demo</button>
+
+      <button id="btn-tick" class="btn btn-primary magnetic-btn btn-progress" type="button">
+        <span class="btn-label">+15m Tick</span>
+      </button>
+
+      <label class="squash-switch" title="Toggle 2s automatic simulation stepping">
+        <input id="btn-autotick-toggle" type="checkbox" />
+        <span class="squash-track"><span class="squash-thumb"></span></span>
+        <span class="squash-text">Auto-Tick</span>
+      </label>
+      <!-- Keep #btn-autotick accessible for backwards-compatible scripting -->
+      <button id="btn-autotick" class="sr-only" data-running="false" type="button">Auto-Tick: OFF</button>
+
+      <label class="squash-switch" title="Switch minimalist Dark / Daylight Map Theme">
+        <input id="btn-theme-toggle" type="checkbox" />
+        <span class="squash-track"><span class="squash-thumb"></span></span>
+        <span class="squash-text">Daylight</span>
+      </label>
+
+      <button
+        id="btn-reset-demo"
+        class="btn btn-danger-ghost hold-confirm"
+        type="button"
+        data-hold-ms="650"
+        title="Hold 0.65s to reset fleet simulation"
+      >
+        <span class="hold-fill" aria-hidden="true"></span>
+        <span class="btn-label">Hold to Reset</span>
+      </button>
     </div>
   </header>
 
-  <section class="kpi-strip">
-    <div class="kpi-card">
+  <section class="kpi-strip" id="kpi-strip">
+    <div class="kpi-card velocity-tilt skeleton-card">
       <span class="kpi-label">Active Mesh Pods</span>
-      <strong id="kpi-online" class="kpi-value">10 / 10</strong>
-      <span id="kpi-sleeping" class="kpi-sub">10 in MEMS Deep Sleep (1.2 mW)</span>
+      <strong id="kpi-online" class="kpi-value skeleton-target">— / —</strong>
+      <span id="kpi-sleeping" class="kpi-sub skeleton-target">Syncing MEMS deep sleep state…</span>
     </div>
-    <div class="kpi-card">
+    <div class="kpi-card velocity-tilt skeleton-card">
       <span class="kpi-label">Fleet Avg Battery</span>
-      <strong id="kpi-battery" class="kpi-value">81.7%</strong>
-      <span id="kpi-solar" class="kpi-sub">Solar harvesting active</span>
+      <strong id="kpi-battery" class="kpi-value skeleton-target">—%</strong>
+      <span id="kpi-solar" class="kpi-sub skeleton-target">Measuring trickle solar…</span>
     </div>
-    <div class="kpi-card">
+    <div class="kpi-card velocity-tilt skeleton-card">
       <span class="kpi-label">Total Edge Wakes</span>
-      <strong id="kpi-wakes" class="kpi-value">0</strong>
-      <span class="kpi-sub">Deep sleep saves ~99% idle energy</span>
+      <strong id="kpi-wakes" class="kpi-value skeleton-target">—</strong>
+      <span class="kpi-sub">Deep sleep saves ~99% idle draw</span>
     </div>
-    <div class="kpi-card">
+    <div class="kpi-card velocity-tilt skeleton-card">
       <span class="kpi-label">Registered Hook Plugins</span>
-      <strong id="kpi-plugins" class="kpi-value">1</strong>
+      <strong id="kpi-plugins" class="kpi-value skeleton-target">—</strong>
       <span class="kpi-sub">Pyro-Guard &amp; CorridorPulse slots ready</span>
     </div>
   </section>
 
-  <nav class="tab-bar">
-    <button class="tab-btn active" data-tab="mesh">Live Mesh &amp; MEMS Wake</button>
-    <button class="tab-btn" data-tab="fog">Hour 12: Fog &amp; Degradation</button>
-    <button class="tab-btn" data-tab="cost">Cost &amp; Scale Calculator</button>
-    <button class="tab-btn" data-tab="hooks">Extension Hooks &amp; Bus</button>
+  <nav class="tab-bar" role="tablist" aria-label="RYYN-1 Workspaces">
+    <div class="tab-pill-indicator" aria-hidden="true"></div>
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="mesh" type="button">Live Mesh &amp; MEMS Wake</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="fog" type="button">Hour 12: Fog &amp; Degradation</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="cost" type="button">Cost &amp; Scale Calculator</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="hooks" type="button">Extension Hooks &amp; Bus</button>
   </nav>
 
   <main class="workspace">
@@ -59,55 +92,120 @@
     <section id="tab-mesh" class="tab-panel active">
       <div class="grid-two-wide">
         <div class="card map-card">
-          <div class="card-head">
+          <div class="card-head map-head-minimal">
             <div>
-              <h2>Nilgiris RYYN-1 Topographic Mesh Map</h2>
-              <p class="muted">SRTM shaded relief + 100m contours + OSM ghat roads · Drag to pan, scroll to zoom, click pod to select</p>
+              <h2>Nilgiris Geospatial Mesh</h2>
+              <p class="muted">Google Terrain/Streets · NASA Worldview VIIRS · Offline SRTM + Reserves · Scroll zoom, drag pan</p>
             </div>
             <div class="legend">
-              <span><i class="dot sleep"></i>MEMS Sleep</span>
-              <span><i class="dot active"></i>AI Wake</span>
+              <span><i class="dot sleep"></i>Sleep</span>
+              <span><i class="dot active"></i>Wake</span>
               <span><i class="dot tamper"></i>Tamper</span>
               <span><i class="dot offline"></i>Offline</span>
-              <span><i class="dot gw"></i>LoRa GW</span>
-              <span><i class="dot firms"></i>FIRMS Macro</span>
+              <span><i class="dot gw"></i>Gateway</span>
+              <span><i class="dot firms"></i>FIRMS 375m</span>
             </div>
           </div>
-          <div class="canvas-wrap">
-            <canvas id="nilgiris-map" width="880" height="520"></canvas>
-            <div class="map-hud-layers">
-              <label class="hud-check"><input type="checkbox" id="lyr-terrain" checked /> Terrain Relief</label>
-              <label class="hud-check"><input type="checkbox" id="lyr-tiles" checked /> Tile Labels</label>
-              <label class="hud-check"><input type="checkbox" id="lyr-roads" checked /> Roads &amp; Towns</label>
-              <label class="hud-check"><input type="checkbox" id="lyr-hotspots" checked /> FIRMS Macro</label>
-              <label class="hud-check"><input type="checkbox" id="lyr-links" checked /> LoRa Links</label>
-              <label class="hud-check"><input type="checkbox" id="lyr-radii" checked /> Coverage</label>
+
+          <div class="canvas-wrap" id="map-stage">
+            <canvas id="nilgiris-map"></canvas>
+
+            <!-- Top-Left: Basemap Pill Glide + Expandable Search -->
+            <div class="map-hud-tl">
+              <div class="basemap-bar" role="group" aria-label="Basemap reference style">
+                <div class="basemap-pill-indicator" aria-hidden="true"></div>
+                <button class="bm-btn active" data-basemap="google_topo" type="button">Google Topo</button>
+                <button class="bm-btn" data-basemap="google_street" type="button">Google Street</button>
+                <button class="bm-btn" data-basemap="nasa_earth" type="button">NASA Worldview</button>
+                <button class="bm-btn" data-basemap="offline_relief" type="button">Offline Relief</button>
+              </div>
+
+              <div class="search-expand" id="map-search-wrap">
+                <button id="btn-search-toggle" class="search-trigger" type="button" aria-expanded="false" title="Search Nilgiri reserves, peaks, pods, FIRMS or lat, lon (/)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <span class="search-hint-key">/</span>
+                </button>
+                <input
+                  id="map-search-input"
+                  type="text"
+                  placeholder="Find pod, reserve, peak, town or lat, lon…"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Search Nilgiris map features or coordinates"
+                />
+                <button id="btn-search-clear" class="search-clear hidden" type="button" aria-label="Clear search">&times;</button>
+                <div id="map-search-results" class="search-results hidden" role="listbox"></div>
+              </div>
             </div>
-            <div class="map-hud-zoom">
-              <button id="btn-zoom-in" class="hud-btn" title="Zoom In">+</button>
-              <button id="btn-zoom-out" class="hud-btn" title="Zoom Out">&minus;</button>
-              <button id="btn-zoom-reset" class="hud-btn" title="Reset View">Reset</button>
+
+            <!-- Top-Right: Origin-Aware Layers Popover & Zoom Controls -->
+            <div class="map-hud-tr">
+              <div class="origin-menu-anchor">
+                <button id="btn-layers-trigger" class="hud-btn hud-btn-pill" type="button" aria-expanded="false">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
+                  </svg>
+                  <span>Layers</span>
+                </button>
+                <div id="layers-popover" class="origin-menu" role="dialog" aria-label="Map Layers">
+                  <div class="origin-menu-title">Reference &amp; Telemetry Layers</div>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-reserves" checked /><span>Protected Reserves (MTR/Bandipur)</span></label>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-water" checked /><span>Waterbodies &amp; Rivers</span></label>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-roads" checked /><span>Roads, Shields &amp; Places</span></label>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-hotspots" checked /><span>NASA FIRMS 375m Pixels</span></label>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-links" checked /><span>LoRa Mesh Links</span></label>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-radii" checked /><span>MEMS Coverage Radii</span></label>
+                  <div class="origin-menu-divider"></div>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-terrain" checked /><span>SRTM Contour Blending</span></label>
+                  <label class="hud-check squash-check"><input type="checkbox" id="lyr-tiles" checked /><span>Local Cached Tiles Fallback</span></label>
+                </div>
+              </div>
+
+              <div class="map-hud-zoom">
+                <button id="btn-zoom-in" class="hud-btn" type="button" title="Zoom In">+</button>
+                <button id="btn-zoom-out" class="hud-btn" type="button" title="Zoom Out">&minus;</button>
+                <button id="btn-zoom-reset" class="hud-btn" type="button" title="Fit Nilgiris">Fit</button>
+              </div>
             </div>
-            <div id="map-coords" class="map-hud-coords">11.515°N, 76.625°E</div>
+
+            <div id="map-coords" class="map-hud-coords">11.4950°N, 76.6350°E · z11.0</div>
+            <div id="map-source-attrib" class="map-hud-attrib">Google Terrain + NASA FIRMS VIIRS 375m</div>
             <div id="map-tooltip" class="map-tooltip hidden"></div>
           </div>
+
           <div class="inject-bar">
             <div class="target-select">
-              <label for="target-node-select">Target Pod:</label>
+              <label for="target-node-select">Target Pod</label>
               <select id="target-node-select"></select>
             </div>
             <div class="inject-buttons">
-              <button class="btn btn-danger" data-trigger="gunshot_poaching">Inject Gunshot (TDOA)</button>
-              <button class="btn btn-warn" data-trigger="heat_fire_anomaly">Inject Heat / Smoke</button>
-              <button class="btn btn-info" data-trigger="wildlife_anomaly">Inject Wildlife Anomaly</button>
-              <button class="btn btn-tamper" data-trigger="anti_tamper">Trigger Anti-Tamper</button>
-              <button id="btn-replay-scenario" class="btn btn-secondary">Replay Nilgiri Sequence</button>
+              <button class="btn btn-danger btn-progress" data-trigger="gunshot_poaching" type="button">
+                <span class="btn-label">Inject Gunshot (TDOA)</span>
+              </button>
+              <button class="btn btn-warn btn-progress" data-trigger="heat_fire_anomaly" type="button">
+                <span class="btn-label">Inject Heat / Smoke</span>
+              </button>
+              <button class="btn btn-info btn-progress" data-trigger="wildlife_anomaly" type="button">
+                <span class="btn-label">Inject Wildlife Anomaly</span>
+              </button>
+              <button class="btn btn-tamper hold-confirm" data-trigger="anti_tamper" data-hold-ms="580" type="button" title="Hold 0.6s to simulate physical node tamper lock">
+                <span class="hold-fill" aria-hidden="true"></span>
+                <span class="btn-label">Hold Anti-Tamper</span>
+              </button>
+              <button id="btn-replay-scenario" class="btn btn-secondary magnetic-btn btn-progress" type="button">
+                <span class="btn-label">Replay Nilgiri Sequence</span>
+              </button>
             </div>
           </div>
+
           <div id="sample-media-bar" class="sample-bar hidden">
-            <span class="muted">Real Offline AI Check (ooty-hacks-prep):</span>
+            <span class="muted">Offline Edge ML Verification:</span>
             <select id="sample-media-select"></select>
-            <button id="btn-run-sample" class="btn btn-secondary">Run Offline ML Through Wake Pipeline</button>
+            <button id="btn-run-sample" class="btn btn-secondary magnetic-btn btn-progress" type="button">
+              <span class="btn-label">Run Offline ML Through Wake Pipeline</span>
+            </button>
           </div>
         </div>
 
@@ -117,18 +215,18 @@
               <h2>Event-Driven MEMS → Wake Pipeline</h2>
               <span class="badge">2.5s RAM Ring Buffer</span>
             </div>
-            <ol id="pipeline-steps" class="pipeline-list"></ol>
+            <ol id="pipeline-steps" class="pipeline-list skeleton-host"></ol>
           </div>
 
           <div class="card">
             <div class="card-head">
               <h2>Selected Pod Hardware &amp; Power</h2>
-              <div style="display:flex;gap:6px;">
-                <button id="btn-toggle-offline" class="btn btn-tiny-sec">Toggle Offline</button>
-                <button id="btn-reset-tamper" class="btn btn-tiny hidden">Re-Arm Lock</button>
+              <div class="btn-row-tight">
+                <button id="btn-toggle-offline" class="btn btn-tiny-sec" type="button">Toggle Offline</button>
+                <button id="btn-reset-tamper" class="btn btn-tiny hidden" type="button">Re-Arm Lock</button>
               </div>
             </div>
-            <div id="node-inspector" class="inspector-grid"></div>
+            <div id="node-inspector" class="inspector-grid skeleton-host"></div>
           </div>
 
           <div class="card">
@@ -136,7 +234,7 @@
               <h2>Live Alert Feed</h2>
               <span id="alert-count" class="badge">0 alerts</span>
             </div>
-            <div id="alert-feed" class="alert-feed"></div>
+            <div id="alert-feed" class="alert-feed skeleton-host"></div>
           </div>
         </div>
       </div>
@@ -144,14 +242,16 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <h2>Macro + Micro Correlation View (NASA FIRMS Hotspots ↔ RYYN-1 Ground Pods)</h2>
-            <p class="muted">Zero-API-key adapter reads local FIRMS VIIRS CSV; toggles live polling automatically when <code>FIRMS_MAP_KEY</code> is set</p>
+            <h2>Macro + Micro Correlation (NASA FIRMS 375m ↔ RYYN-1 Pods)</h2>
+            <p class="muted">Zero-API-key adapter reads local FIRMS VIIRS CSV; switches automatically if <code>FIRMS_MAP_KEY</code> is exported</p>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="btn-row-tight" style="flex-wrap:wrap;">
             <span id="firms-source-badge" class="badge">LOCAL_CSV_OFFLINE</span>
-            <button id="btn-refresh-firms" class="btn btn-secondary">Reload / Poll FIRMS</button>
+            <button id="btn-refresh-firms" class="btn btn-secondary btn-progress" type="button">
+              <span class="btn-label">Reload / Poll FIRMS</span>
+            </button>
             <label class="btn btn-secondary" style="cursor:pointer;">
-              Load FIRMS CSV
+              <span>Load FIRMS CSV</span>
               <input id="inp-firms-csv" type="file" accept=".csv" style="display:none;" />
             </label>
           </div>
@@ -177,7 +277,7 @@
 
       <div class="card">
         <div class="card-head">
-          <h2>Fleet Telemetry Matrix (360° Mounting, 180–200 ft Canopy Shade &amp; Wake State)</h2>
+          <h2>Fleet Telemetry Matrix (360° Mount · 180–200 ft Canopy Shade · MEMS State)</h2>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -206,11 +306,23 @@
         <div class="card">
           <div class="card-head">
             <h2>Hour 12 Twist Simulator ("The Fog Descends")</h2>
+            <div class="origin-menu-anchor">
+              <button id="btn-presets-trigger" class="hud-btn hud-btn-pill" type="button" aria-expanded="false">
+                <span>Quick Presets ▾</span>
+              </button>
+              <div id="presets-popover" class="origin-menu" role="menu">
+                <div class="origin-menu-title">Nilgiri Atmospheric Presets</div>
+                <button class="origin-menu-item" data-preset="clear_morning" type="button">Clear Nilgiri Morning (2.2km)</button>
+                <button class="origin-menu-item" data-preset="fog_descends" type="button">Hour 12: Dense Fog &amp; Dropouts (45m)</button>
+                <button class="origin-menu-item" data-preset="dry_fire_afternoon" type="button">Dry Gusty Fire Afternoon</button>
+              </div>
+            </div>
           </div>
+
           <div class="preset-row">
-            <button class="btn btn-secondary" data-preset="clear_morning">Clear Nilgiri Morning</button>
-            <button class="btn btn-warn" data-preset="fog_descends">Hour 12: The Fog Descends</button>
-            <button class="btn btn-danger" data-preset="dry_fire_afternoon">Dry Gusty Fire Afternoon</button>
+            <button class="btn btn-secondary btn-progress" data-preset="clear_morning" type="button"><span class="btn-label">Clear Nilgiri Morning</span></button>
+            <button class="btn btn-warn btn-progress" data-preset="fog_descends" type="button"><span class="btn-label">Hour 12: The Fog Descends</span></button>
+            <button class="btn btn-danger btn-progress" data-preset="dry_fire_afternoon" type="button"><span class="btn-label">Dry Gusty Fire Afternoon</span></button>
           </div>
 
           <div class="slider-grid">
@@ -239,7 +351,9 @@
               <input id="inp-temp" type="range" min="2" max="38" step="0.5" value="15.5" />
             </label>
           </div>
-          <button id="btn-apply-env" class="btn btn-info">Apply Environmental Conditions</button>
+          <button id="btn-apply-env" class="btn btn-info magnetic-btn btn-progress" type="button">
+            <span class="btn-label">Apply Environmental Conditions</span>
+          </button>
         </div>
 
         <div class="side-stack">
@@ -276,7 +390,9 @@
                 <input id="inp-rw-rain" type="range" min="0.0" max="0.85" step="0.05" value="0.35" />
               </label>
             </div>
-            <button id="btn-apply-rules" class="btn btn-secondary">Apply Sensor Fusion Rules</button>
+            <button id="btn-apply-rules" class="btn btn-secondary magnetic-btn btn-progress" type="button">
+              <span class="btn-label">Apply Sensor Fusion Rules</span>
+            </button>
           </div>
 
           <div class="card">
@@ -347,7 +463,7 @@
         <div class="card">
           <div class="card-head">
             <h2>Fleet Sizing, Budget &amp; TDOA Feasibility</h2>
-            <span id="tdoa-badge" class="badge">Checking...</span>
+            <span id="tdoa-badge" class="badge">Checking…</span>
           </div>
           <div id="cost-output" class="cost-grid"></div>
           <p id="tdoa-note" class="note-box"></p>
@@ -361,21 +477,21 @@
       <div class="grid-two">
         <div class="card">
           <div class="card-head">
-            <h2>Plugin Interface Architecture (`RYYNExtensionPlugin`)</h2>
+            <h2>Plugin Interface Architecture (<code>RYYNExtensionPlugin</code>)</h2>
           </div>
           <p class="muted">
-            Core RYYN-1 emits typed events without hardcoding downstream mission analytics. Future modules attach cleanly via
+            Core RYYN-1 emits typed events without coupling downstream mission analytics. Future modules attach cleanly via
             <code>PluginEventBus.register(plugin)</code>:
           </p>
           <div class="future-slots">
-            <div class="slot-card">
+            <div class="slot-card velocity-tilt">
               <div class="slot-head">
                 <strong>Pyro-Guard (Future Module Slot)</strong>
                 <span class="badge">Unattached by Design</span>
               </div>
-              <p class="muted">Subscribes to <code>on_fire_event(FireAnomalyEvent)</code> + <code>on_environment_update</code> for wildfire spread forecasting and approach routing.</p>
+              <p class="muted">Subscribes to <code>on_fire_event(FireAnomalyEvent)</code> + <code>on_environment_update</code> for wildfire spread forecasting &amp; approach routing.</p>
             </div>
-            <div class="slot-card">
+            <div class="slot-card velocity-tilt">
               <div class="slot-head">
                 <strong>CorridorPulse (Future Module Slot)</strong>
                 <span class="badge">Unattached by Design</span>
