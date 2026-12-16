@@ -82,6 +82,8 @@ class RYYNNode(BaseModel):
     altitude_m: float
     mount_type: MountType = MountType.DUAL_SIDED_COLLAR
     mount_height_m: float = 4.5
+    coverage_angle_deg: int = Field(default=360, description="360-deg dual-sided or suspended pod field of view")
+    canopy_height_ft: float = Field(default=190.0, description="Surrounding Nilgiri canopy height (180-200 ft)")
     canopy_occlusion_pct: float = Field(default=55.0, ge=0, le=98)
     baseline_tilt_deg: float = 2.0
     current_tilt_deg: float = 2.0
@@ -124,6 +126,49 @@ class ModalityWeights(BaseModel):
     thermal_ir: float
     mode: str
     rationale: str
+
+
+class FusionRuleConfig(BaseModel):
+    """Twist-ready adjustable sensor fusion weights and fog-degradation rules."""
+
+    base_vision_weight: float = Field(default=0.46, ge=0.05, le=0.90)
+    base_acoustic_weight: float = Field(default=0.30, ge=0.05, le=0.90)
+    base_deadzone_weight: float = Field(default=0.12, ge=0.0, le=0.60)
+    base_thermal_weight: float = Field(default=0.12, ge=0.05, le=0.70)
+    fog_visibility_threshold_m: float = Field(default=190.0, ge=30.0, le=1000.0)
+    fog_transition_width_m: float = Field(default=60.0, ge=15.0, le=300.0)
+    rain_optical_penalty: float = Field(default=0.35, ge=0.0, le=0.90)
+    alert_confidence_threshold: float = Field(default=0.55, ge=0.20, le=0.95)
+
+
+class MacroHotspot(BaseModel):
+    """Macro satellite thermal hotspot record matching NASA FIRMS VIIRS CSV schema."""
+
+    hotspot_id: str
+    latitude: float
+    longitude: float
+    bright_ti4: float
+    frp: float
+    acq_date: str
+    acq_time: str
+    confidence: str
+    source: str = "LOCAL_FIRMS_CSV"
+
+
+class MacroMicroCorrelation(BaseModel):
+    """Correlation link between a macro satellite hotspot and micro ground RYYN-1 pods."""
+
+    hotspot_id: str
+    latitude: float
+    longitude: float
+    bright_ti4: float
+    frp: float
+    confidence: str
+    nearest_node_id: str
+    nearest_node_name: str
+    distance_km: float
+    status: Literal["CONFIRMED_CORRELATION", "MACRO_UNCONFIRMED_WATCH"]
+    note: str
 
 
 class MEMSTriggerEvent(BaseModel):

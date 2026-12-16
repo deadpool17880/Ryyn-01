@@ -151,6 +151,7 @@ body {
 .dot.tamper { background: var(--tamper); }
 .dot.offline { background: #6b7280; }
 .dot.gw { background: var(--info); }
+.dot.firms { background: #fb923c; border-radius: 2px; transform: rotate(45deg); }
 
 .canvas-wrap {
   position: relative;

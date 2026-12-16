@@ -2,16 +2,16 @@ const state = {
   snapshot: null,
   mapContext: null,
   selectedNodeId: "RYYN-02",
-  hoveredNodeId: null,
+  hoveredItem: null,
   autoTimer: null,
   tileCache: new Map(),
   terrainImg: null,
   coverageRadiusM: 150,
   pulsePhase: 0,
   view: {
-    centerLat: 11.505,
-    centerLon: 76.625,
-    zoom: 11.35,
+    centerLat: 11.495,
+    centerLon: 76.635,
+    zoom: 10.9,
   },
   drag: {
     active: false,
@@ -23,7 +23,8 @@ const state = {
   },
 };
 
-const DEFAULT_VIEW = { centerLat: 11.505, centerLon: 76.625, zoom: 11.35 };
+const DEFAULT_VIEW = { centerLat: 11.495, centerLon: 76.635, zoom: 10.9 };
+const ACRES_PER_KM2 = 247.105381;
 
 function lonToWorldX(lon, z) {
   return ((lon + 180) / 360) * 256 * Math.pow(2, z);
@@ -47,9 +48,7 @@ function getViewport(width, height) {
   const z = state.view.zoom;
   const cx = lonToWorldX(state.view.centerLon, z);
   const cy = latToWorldY(state.view.centerLat, z);
-  const wx0 = cx - width / 2;
-  const wy0 = cy - height / 2;
-  return { z, wx0, wy0, width, height };
+  return { z, wx0: cx - width / 2, wy0: cy - height / 2, width, height };
 }
 
 function projectToCanvas(lat, lon, vp) {
@@ -91,7 +90,6 @@ function drawTextWithHalo(ctx, text, x, y, fill, stroke = "rgba(8, 14, 12, 0.92)
 
 function drawMapHud(ctx, vp) {
   const { width, height } = vp;
-  // Scale bar (bottom-right, left of compass)
   const mPerPx = (156543.03392 * Math.cos((state.view.centerLat * Math.PI) / 180)) / Math.pow(2, vp.z);
   const targetMeters = mPerPx * 95;
   const niceSteps = [500, 1000, 2000, 5000, 10000, 20000];
@@ -115,7 +113,6 @@ function drawMapHud(ctx, vp) {
   ctx.font = "bold 10px sans-serif";
   ctx.fillText(label, bx + barPx / 2 - 12, by - 6);
 
-  // North compass badge (bottom-right corner)
   const nx = width - 28;
   const ny = height - 26;
   ctx.fillStyle = "rgba(11, 18, 16, 0.82)";
@@ -152,6 +149,7 @@ function renderMap() {
   const showTerrain = document.getElementById("lyr-terrain")?.checked ?? true;
   const showTiles = document.getElementById("lyr-tiles")?.checked ?? true;
   const showRoads = document.getElementById("lyr-roads")?.checked ?? true;
+  const showHotspots = document.getElementById("lyr-hotspots")?.checked ?? true;
   const showLinks = document.getElementById("lyr-links")?.checked ?? true;
   const showRadii = document.getElementById("lyr-radii")?.checked ?? true;
 
@@ -163,7 +161,7 @@ function renderMap() {
     ctx.drawImage(state.terrainImg, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
   }
 
-  // 2) Cached XYZ map tiles blended cleanly for waterbodies, borders, and labels
+  // 2) Cached XYZ map tiles blended softly
   if (showTiles && state.mapContext?.tiles_available) {
     const tileZ = Math.min(13, Math.max(10, Math.round(vp.zoom)));
     const scaleFactor = Math.pow(2, vp.z - tileZ);
@@ -177,7 +175,7 @@ function renderMap() {
     const tyMax = Math.floor((vpTileTop + height / scaleFactor) / 256);
 
     ctx.save();
-    ctx.globalAlpha = showTerrain ? 0.32 : 0.78;
+    ctx.globalAlpha = showTerrain ? 0.30 : 0.78;
     for (let tx = txMin; tx <= txMax; tx++) {
       for (let ty = tyMin; ty <= tyMax; ty++) {
         const img = loadTile(tileZ, tx, ty, renderMap);
@@ -191,7 +189,20 @@ function renderMap() {
     ctx.restore();
   }
 
-  // 3) Subtle ecological zone context labels
+  // Draw Nilgiris Ecosystem Bounding Box outline (~11.0-11.7N, 76.2-77.0E)
+  if (state.snapshot.bbox) {
+    const bb = state.snapshot.bbox;
+    const bTL = projectToCanvas(bb.lat_max, bb.lon_min, vp);
+    const bBR = projectToCanvas(bb.lat_min, bb.lon_max, vp);
+    ctx.save();
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 5]);
+    ctx.strokeRect(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
+    ctx.restore();
+  }
+
+  // 3) Ecological zone labels
   const zones = [
     { name: "MUDUMALAI TIGER RESERVE", lat: 11.592, lon: 76.545 },
     { name: "SIGUR WILDLIFE CORRIDOR", lat: 11.568, lon: 76.682 },
@@ -205,7 +216,7 @@ function renderMap() {
   }
   ctx.restore();
 
-  // 4) Styled OSM road hierarchy, natural peaks & settlements
+  // 4) Styled OSM roads, peaks, settlements
   if (showRoads && state.mapContext) {
     const roadStyles = {
       trunk: { casing: "rgba(15, 23, 20, 0.85)", fill: "#f59e0b", cw: 3.8, fw: 1.8 },
@@ -237,7 +248,6 @@ function renderMap() {
     drawRoadLayer("casing");
     drawRoadLayer("fill");
 
-    // Peaks
     ctx.font = "600 10px sans-serif";
     for (const pk of state.mapContext.peaks || []) {
       const p = projectToCanvas(pk.lat, pk.lon, vp);
@@ -253,12 +263,11 @@ function renderMap() {
       drawTextWithHalo(ctx, lbl, p.x + 6, p.y + 3, "#fde68a");
     }
 
-    // Settlements
     for (const st of state.mapContext.settlements || []) {
       const p = projectToCanvas(st.lat, st.lon, vp);
       if (p.x < -30 || p.x > width + 30 || p.y < -20 || p.y > height + 20) continue;
       const major = ["town", "city"].includes(st.place) || ["Masinagudi", "Mudumalai", "Gudalur", "Ooty", "Coonoor", "Theppakadu", "Bokkapuram"].some((k) => st.name.includes(k));
-      if (!major && vp.zoom < 11.8) continue;
+      if (!major && vp.zoom < 11.7) continue;
 
       ctx.fillStyle = major ? "#f8fafc" : "#cbd5e1";
       ctx.beginPath();
@@ -269,7 +278,44 @@ function renderMap() {
     }
   }
 
-  // 5) LoRa mesh links from pods to closest gateway
+  // 5) Macro NASA FIRMS Hotspots + Macro-Micro Correlation Links
+  if (showHotspots && state.snapshot.correlation?.correlations) {
+    for (const corr of state.snapshot.correlation.correlations) {
+      const hp = projectToCanvas(corr.latitude, corr.longitude, vp);
+      corr._canvasX = hp.x;
+      corr._canvasY = hp.y;
+
+      const pod = state.snapshot.nodes.find((n) => n.node_id === corr.nearest_node_id);
+      if (pod) {
+        const pp = projectToCanvas(pod.lat, pod.lon, vp);
+        ctx.save();
+        ctx.strokeStyle = corr.status === "CONFIRMED_CORRELATION" ? "rgba(239, 68, 68, 0.85)" : "rgba(251, 146, 60, 0.55)";
+        ctx.lineWidth = corr.status === "CONFIRMED_CORRELATION" ? 2.0 : 1.2;
+        if (corr.status !== "CONFIRMED_CORRELATION") ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(hp.x, hp.y);
+        ctx.lineTo(pp.x, pp.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const sz = Math.min(11, Math.max(6, 5 + corr.frp / 7));
+      ctx.save();
+      ctx.translate(hp.x, hp.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = corr.status === "CONFIRMED_CORRELATION" ? "#ef4444" : "#fb923c";
+      ctx.strokeStyle = "#fff7ed";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+      ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+
+      ctx.font = "bold 9px sans-serif";
+      drawTextWithHalo(ctx, `${corr.hotspot_id} (${corr.frp}MW)`, hp.x + 9, hp.y - 4, "#fed7aa");
+    }
+  }
+
+  // 6) LoRa mesh links from pods to closest gateway
   const gateways = state.snapshot.nodes.filter((n) => n.is_gateway);
   if (showLinks) {
     for (const node of state.snapshot.nodes) {
@@ -295,7 +341,7 @@ function renderMap() {
     }
   }
 
-  // 6) Latest TDOA acoustic triangulation rays + source marker
+  // 7) Latest TDOA acoustic triangulation rays + source marker
   const tdoaAlert = (state.snapshot.alerts || []).find((a) => a.triangulated_coords);
   if (tdoaAlert) {
     const tp = projectToCanvas(tdoaAlert.triangulated_coords[0], tdoaAlert.triangulated_coords[1], vp);
@@ -333,7 +379,7 @@ function renderMap() {
     );
   }
 
-  // 7) Fog / Mist visibility haze overlay
+  // 8) Fog / Mist visibility haze overlay
   const vis = state.snapshot.environment.visibility_m;
   if (vis < 320) {
     const mistAlpha = Math.min(0.42, ((320 - vis) / 320) * 0.42);
@@ -341,7 +387,7 @@ function renderMap() {
     ctx.fillRect(0, 0, width, height);
   }
 
-  // 8) RYYN-1 pods & LoRa gateways
+  // 9) RYYN-1 pods & LoRa gateways
   const colorByState = {
     DEEP_SLEEP_MEMS: "#34d399",
     MEMS_TRIGGER_VERIFY: "#f59e0b",
@@ -356,12 +402,11 @@ function renderMap() {
     node._canvasX = p.x;
     node._canvasY = p.y;
     const isSelected = node.node_id === state.selectedNodeId;
-    const isHovered = node.node_id === state.hoveredNodeId;
+    const isHovered = state.hoveredItem?.id === node.node_id;
     const color = node.is_gateway ? "#38bdf8" : (colorByState[node.power_state] || "#34d399");
 
-    // True geographic coverage radius (synced from cost tab, min visual floor)
     if (showRadii && !node.is_gateway && node.power_state !== "OFFLINE") {
-      const rPx = Math.max(12, metersToPixels(state.coverageRadiusM * 2.0, node.lat, vp.z));
+      const rPx = Math.max(11, metersToPixels(state.coverageRadiusM * 2.0, node.lat, vp.z));
       ctx.fillStyle = node.power_state === "ACTIVE_AI_INFERENCE" ? "rgba(245, 158, 11, 0.16)" : "rgba(52, 211, 153, 0.08)";
       ctx.strokeStyle = node.power_state === "ACTIVE_AI_INFERENCE" ? "rgba(245, 158, 11, 0.45)" : "rgba(52, 211, 153, 0.28)";
       ctx.lineWidth = 1;
@@ -371,7 +416,6 @@ function renderMap() {
       ctx.stroke();
     }
 
-    // Active pulse ring on woken or tampered pod
     if (node.power_state === "ACTIVE_AI_INFERENCE" || node.power_state === "TAMPER_LOCKDOWN") {
       const pulseR = 11 + ((state.pulsePhase % 1) * 18);
       const pulseA = 1.0 - (state.pulsePhase % 1);
@@ -430,7 +474,7 @@ function renderAll() {
   document.getElementById("kpi-sleeping").textContent = `${s.fleet_summary.sleeping_pods} in MEMS Deep Sleep (${s.hardware_profile.mems_baseline_mw} mW)`;
   document.getElementById("kpi-battery").textContent = `${s.fleet_summary.avg_battery_pct}%`;
   const lastPt = s.power_history[s.power_history.length - 1] || { avg_solar_mw: 0, avg_draw_mw: 0 };
-  document.getElementById("kpi-solar").textContent = `Avg harvest ${lastPt.avg_solar_mw} mW vs draw ${lastPt.avg_draw_mw} mW`;
+  document.getElementById("kpi-solar").textContent = `Battery-first · Trickle solar +${lastPt.avg_solar_mw} mW / -${lastPt.avg_draw_mw} mW`;
   document.getElementById("kpi-wakes").textContent = String(s.fleet_summary.total_wakes);
   document.getElementById("kpi-plugins").textContent = String((s.plugins || []).length);
 
@@ -450,10 +494,10 @@ function renderAll() {
     offlineBtn.classList.toggle("hidden", sel.is_gateway);
     offlineBtn.textContent = sel.power_state === "OFFLINE" ? "Restore Pod Online" : "Simulate Pod Offline";
     document.getElementById("node-inspector").innerHTML = `
-      <div class="insp-item"><span>Pod / Altitude</span><strong>${sel.node_id} (${sel.altitude_m}m)</strong></div>
-      <div class="insp-item"><span>Mount Geometry</span><strong>${sel.mount_type} (${sel.canopy_occlusion_pct}% shade)</strong></div>
+      <div class="insp-item"><span>Pod / Elevation</span><strong>${sel.node_id} (${sel.altitude_m}m)</strong></div>
+      <div class="insp-item"><span>${sel.coverage_angle_deg}° Mount / Canopy</span><strong>${sel.mount_type} (${sel.canopy_height_ft}ft · ${sel.canopy_occlusion_pct}% shade)</strong></div>
       <div class="insp-item"><span>Power State</span><strong>${sel.power_state}</strong></div>
-      <div class="insp-item"><span>Solar vs Draw</span><strong>+${sel.solar_harvest_mw} mW / -${sel.power_draw_mw} mW</strong></div>
+      <div class="insp-item"><span>Battery-First / Trickle Solar</span><strong>${sel.battery_pct}% (+${sel.solar_harvest_mw} / -${sel.power_draw_mw} mW)</strong></div>
       <div class="insp-item"><span>Optical / Thermal</span><strong>${sel.sensors.optical_camera} / ${sel.sensors.thermal_camera}</strong></div>
       <div class="insp-item"><span>GPS 1-PPS / Lock</span><strong>${sel.sensors.gps_1pps_sync} / ${sel.sensors.anti_tamper_lock}</strong></div>
     `;
@@ -471,14 +515,44 @@ function renderAll() {
           <p class="muted">${a.summary}</p>
         </div>
       `).join("")
-    : `<p class="muted">No events injected yet. Click any trigger button under the map to test MEMS wake → Edge AI → Hook dispatch.</p>`;
+    : `<p class="muted">No events injected yet. Click any trigger button or Replay Nilgiri Sequence under the map.</p>`;
+
+  // Macro + Micro Correlation Table
+  const hsStatus = s.hotspot_source_status || {};
+  const keyTag = hsStatus.firms_key_configured ? "FIRMS_MAP_KEY ready" : "Zero-Key Offline Mode";
+  document.getElementById("firms-source-badge").textContent = `${hsStatus.source_mode || "LOCAL_CSV_OFFLINE"} · ${keyTag}`;
+
+  const subAlerts = s.correlation?.subcanopy_early_alerts || [];
+  const subBanner = document.getElementById("subcanopy-banner");
+  if (subAlerts.length) {
+    subBanner.classList.remove("hidden");
+    subBanner.innerHTML = `<strong>Sub-Canopy Micro Advantage (${subAlerts.length}):</strong> ` +
+      subAlerts.map((sa) => `${sa.node_id} (${sa.node_name}) detected ground heat/VOC before satellite FIRMS pixel threshold.`).join(" ");
+  } else {
+    subBanner.classList.add("hidden");
+  }
+
+  document.getElementById("correlation-table-body").innerHTML = (s.correlation?.correlations || []).map((c) => `
+    <tr>
+      <td><strong>${c.hotspot_id}</strong></td>
+      <td>${c.latitude.toFixed(4)}°N, ${c.longitude.toFixed(4)}°E</td>
+      <td>${c.bright_ti4.toFixed(1)} K</td>
+      <td>${c.frp.toFixed(1)} MW</td>
+      <td>${c.confidence}</td>
+      <td>${c.nearest_node_id} (${c.distance_km} km)</td>
+      <td>
+        <span class="state-tag ${c.status === "CONFIRMED_CORRELATION" ? "state-ACTIVE_AI_INFERENCE" : "state-ECO_MEMS_ONLY"}">${c.status}</span>
+        <div class="muted">${c.note}</div>
+      </td>
+    </tr>
+  `).join("");
 
   document.getElementById("nodes-table-body").innerHTML = s.nodes.map((n) => `
     <tr class="${n.node_id === state.selectedNodeId ? "selected" : ""}" data-node="${n.node_id}">
       <td><strong>${n.node_id}</strong></td>
       <td>${n.name}<br><span class="muted">${n.zone}</span></td>
-      <td>${n.mount_type}</td>
-      <td>${n.canopy_occlusion_pct}%</td>
+      <td>${n.mount_type} (${n.coverage_angle_deg}°)</td>
+      <td>${n.canopy_occlusion_pct}% (${n.canopy_height_ft}ft)</td>
       <td><span class="state-tag state-${n.power_state}">${n.power_state}</span></td>
       <td>${n.battery_pct}%</td>
       <td>+${n.solar_harvest_mw} / -${n.power_draw_mw} mW</td>
@@ -508,6 +582,7 @@ function renderAll() {
   `).join("");
 
   syncEnvControls(s.environment);
+  if (s.fusion_rules) syncRuleControls(s.fusion_rules);
   renderPowerChart(s.power_history);
 
   document.getElementById("plugin-list").innerHTML = (s.plugins || []).map((p) => `
@@ -547,6 +622,21 @@ function syncEnvControls(env) {
   }
 }
 
+function syncRuleControls(rules) {
+  const pairs = [
+    ["inp-rw-vis", "val-rw-vis", rules.base_vision_weight],
+    ["inp-rw-aud", "val-rw-aud", rules.base_acoustic_weight],
+    ["inp-rw-dz", "val-rw-dz", rules.base_deadzone_weight],
+    ["inp-rw-th", "val-rw-th", rules.base_thermal_weight],
+    ["inp-rw-thresh", "val-rw-thresh", rules.fog_visibility_threshold_m],
+    ["inp-rw-rain", "val-rw-rain", rules.rain_optical_penalty],
+  ];
+  for (const [id, vid, val] of pairs) {
+    document.getElementById(id).value = val;
+    document.getElementById(vid).textContent = val;
+  }
+}
+
 function renderPowerChart(history) {
   const svg = document.getElementById("power-chart");
   if (!svg || !history.length) return;
@@ -562,7 +652,7 @@ function renderPowerChart(history) {
     <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#243830" />
     <polyline fill="none" stroke="#34d399" stroke-width="2.5" points="${solarPts}" />
     <polyline fill="none" stroke="#f59e0b" stroke-width="2.2" points="${drawPts}" />
-    <text x="${pad}" y="18" fill="#34d399" font-size="11">● Avg Solar Harvest (mW)</text>
+    <text x="${pad}" y="18" fill="#34d399" font-size="11">● Avg Trickle Solar (mW)</text>
     <text x="195" y="18" fill="#f59e0b" font-size="11">● Avg Power Draw (mW)</text>
     <text x="${w - 110}" y="18" fill="#93a89d" font-size="11">Peak: ${maxVal.toFixed(0)} mW</text>
   `;
@@ -578,20 +668,30 @@ async function apiPost(url, body = {}) {
 }
 
 async function recalculateCost() {
+  const areaUnit = document.getElementById("cost-area-unit").value;
+  const areaVal = Math.max(1, Number(document.getElementById("cost-area-val").value) || 12);
+  const densityPreset = document.getElementById("cost-density").value;
+  const densityMult = Number(document.getElementById("cost-density-mult").value);
+
   const cfg = {
     topology: document.getElementById("cost-topology").value,
+    deployment_density: densityPreset,
+    density_multiplier: densityMult,
     unit_cost_inr: Number(document.getElementById("cost-unit").value),
     grid_spacing_m: Number(document.getElementById("cost-spacing").value),
     coverage_radius_m: Number(document.getElementById("cost-radius").value),
-    target_area_km2: Number(document.getElementById("cost-area").value),
+    area_unit: areaUnit,
+    target_area_value: areaVal,
     corridor_length_km: Number(document.getElementById("cost-corridor").value),
     gateway_cost_inr: Number(document.getElementById("cost-gw").value),
     expected_wakes_per_day: Number(document.getElementById("cost-wakes").value),
   };
   state.coverageRadiusM = cfg.coverage_radius_m;
+  document.getElementById("lbl-area-unit").textContent = areaUnit === "acres" ? "acres" : "km²";
+  document.getElementById("val-area").textContent = areaVal;
+  document.getElementById("val-density-mult").textContent = densityMult;
   document.getElementById("val-spacing").textContent = cfg.grid_spacing_m;
   document.getElementById("val-radius").textContent = cfg.coverage_radius_m;
-  document.getElementById("val-area").textContent = cfg.target_area_km2;
   document.getElementById("val-corridor").textContent = cfg.corridor_length_km;
   document.getElementById("val-daily-wakes").textContent = cfg.expected_wakes_per_day;
 
@@ -599,12 +699,12 @@ async function recalculateCost() {
   document.getElementById("tdoa-badge").textContent = data.tdoa_triangulation_feasible ? "TDOA Overlap: OK" : "TDOA Overlap: Sparse";
   document.getElementById("tdoa-note").textContent = data.tdoa_note;
   document.getElementById("cost-output").innerHTML = `
-    <div class="cost-box"><span>RYYN-1 Probes</span><strong>${data.probe_count} pods</strong></div>
-    <div class="cost-box"><span>Hilltop Gateways</span><strong>${data.gateway_count} gateway(s)</strong></div>
+    <div class="cost-box"><span>RYYN-1 Pods / Gateways</span><strong>${data.probe_count} pods · ${data.gateway_count} GW</strong></div>
+    <div class="cost-box"><span>Coverage Footprint</span><strong>${data.target_area_km2} km² (${Number(data.target_area_acres).toLocaleString("en-IN")} ac)</strong></div>
     <div class="cost-box"><span>Total CapEx</span><strong>₹${Number(data.total_capex_inr).toLocaleString("en-IN")}</strong></div>
     <div class="cost-box"><span>3-Year TCO (incl. OpEx)</span><strong>₹${Number(data.three_year_tco_inr).toLocaleString("en-IN")}</strong></div>
-    <div class="cost-box"><span>Cost / km²</span><strong>₹${Number(data.cost_per_km2_inr).toLocaleString("en-IN")}</strong></div>
-    <div class="cost-box"><span>No-Sun Autonomy</span><strong>${data.autonomy_days_no_sun} days</strong></div>
+    <div class="cost-box"><span>Cost / Acre &amp; km²</span><strong>₹${Number(data.cost_per_acre_inr).toLocaleString("en-IN")}/ac · ₹${Number(data.cost_per_km2_inr).toLocaleString("en-IN")}/km²</strong></div>
+    <div class="cost-box"><span>Density &amp; No-Sun Autonomy</span><strong>${data.pods_per_km2} pods/km² · ${data.autonomy_days_no_sun} d</strong></div>
   `;
   document.getElementById("cost-notes").innerHTML = data.deployment_notes.map((n) => `<li>${n}</li>`).join("");
   renderMap();
@@ -666,7 +766,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   };
 });
 
-// Map interactions: pan, wheel zoom, hover tooltip, click select
+// Map interactions
 const mapCanvas = document.getElementById("nilgiris-map");
 const tooltipEl = document.getElementById("map-tooltip");
 const coordsEl = document.getElementById("map-coords");
@@ -709,24 +809,40 @@ mapCanvas.addEventListener("mousemove", (ev) => {
     return;
   }
 
-  const hit = state.snapshot.nodes.find((n) => Math.hypot(cx - n._canvasX, cy - n._canvasY) <= 13);
-  if (hit) {
-    state.hoveredNodeId = hit.node_id;
+  const hitNode = state.snapshot.nodes.find((n) => Math.hypot(cx - n._canvasX, cy - n._canvasY) <= 13);
+  const hitHotspot = (state.snapshot.correlation?.correlations || []).find(
+    (c) => c._canvasX !== undefined && Math.hypot(cx - c._canvasX, cy - c._canvasY) <= 12
+  );
+
+  if (hitNode) {
+    state.hoveredItem = { type: "node", id: hitNode.node_id };
     mapCanvas.style.cursor = "pointer";
     tooltipEl.innerHTML = `
-      <strong>${hit.node_id} · ${hit.name}</strong><br/>
-      Zone: ${hit.zone} (${hit.altitude_m}m)<br/>
-      Mount: ${hit.mount_type} (${hit.canopy_occlusion_pct}% shade)<br/>
-      State: ${hit.power_state} · Bat ${hit.battery_pct}%<br/>
-      Solar +${hit.solar_harvest_mw} mW / Draw -${hit.power_draw_mw} mW
+      <strong>${hitNode.node_id} · ${hitNode.name}</strong><br/>
+      Zone: ${hitNode.zone} (${hitNode.altitude_m}m)<br/>
+      ${hitNode.coverage_angle_deg}° ${hitNode.mount_type} (${hitNode.canopy_height_ft}ft · ${hitNode.canopy_occlusion_pct}% shade)<br/>
+      State: ${hitNode.power_state} · Bat ${hitNode.battery_pct}%<br/>
+      Solar +${hitNode.solar_harvest_mw} mW / Draw -${hitNode.power_draw_mw} mW
     `;
     tooltipEl.style.left = `${Math.min(rect.width - 210, ev.clientX - rect.left + 14)}px`;
     tooltipEl.style.top = `${Math.max(10, ev.clientY - rect.top - 18)}px`;
     tooltipEl.classList.remove("hidden");
     renderMap();
+  } else if (hitHotspot) {
+    state.hoveredItem = { type: "hotspot", id: hitHotspot.hotspot_id };
+    mapCanvas.style.cursor = "pointer";
+    tooltipEl.innerHTML = `
+      <strong>${hitHotspot.hotspot_id} (Macro FIRMS)</strong><br/>
+      T4: ${hitHotspot.bright_ti4} K · FRP: ${hitHotspot.frp} MW · Conf: ${hitHotspot.confidence}<br/>
+      Nearest Pod: ${hitHotspot.nearest_node_id} (${hitHotspot.distance_km} km)<br/>
+      Status: ${hitHotspot.status}
+    `;
+    tooltipEl.style.left = `${Math.min(rect.width - 210, ev.clientX - rect.left + 14)}px`;
+    tooltipEl.style.top = `${Math.max(10, ev.clientY - rect.top - 18)}px`;
+    tooltipEl.classList.remove("hidden");
   } else {
-    if (state.hoveredNodeId !== null) {
-      state.hoveredNodeId = null;
+    if (state.hoveredItem !== null) {
+      state.hoveredItem = null;
       renderMap();
     }
     mapCanvas.style.cursor = "grab";
@@ -735,14 +851,14 @@ mapCanvas.addEventListener("mousemove", (ev) => {
 });
 
 mapCanvas.addEventListener("mouseleave", () => {
-  state.hoveredNodeId = null;
+  state.hoveredItem = null;
   tooltipEl.classList.add("hidden");
 });
 
 mapCanvas.addEventListener("wheel", (ev) => {
   ev.preventDefault();
   const delta = ev.deltaY < 0 ? 0.28 : -0.28;
-  state.view.zoom = Math.min(13.5, Math.max(10.2, state.view.zoom + delta));
+  state.view.zoom = Math.min(13.5, Math.max(9.6, state.view.zoom + delta));
   renderMap();
 }, { passive: false });
 
@@ -765,14 +881,14 @@ document.getElementById("btn-zoom-in").onclick = () => {
   renderMap();
 };
 document.getElementById("btn-zoom-out").onclick = () => {
-  state.view.zoom = Math.max(10.2, state.view.zoom - 0.35);
+  state.view.zoom = Math.max(9.6, state.view.zoom - 0.35);
   renderMap();
 };
 document.getElementById("btn-zoom-reset").onclick = () => {
   state.view = { ...DEFAULT_VIEW };
   renderMap();
 };
-["lyr-terrain", "lyr-tiles", "lyr-roads", "lyr-links", "lyr-radii"].forEach((id) => {
+["lyr-terrain", "lyr-tiles", "lyr-roads", "lyr-hotspots", "lyr-links", "lyr-radii"].forEach((id) => {
   document.getElementById(id).onchange = renderMap;
 });
 
@@ -791,6 +907,24 @@ document.querySelectorAll("[data-trigger]").forEach((btn) => {
     if (out.state) { state.snapshot = out.state; renderAll(); }
   };
 });
+
+document.getElementById("btn-replay-scenario").onclick = async () => {
+  state.snapshot = await apiPost("/api/replay", { scenario: "subcanopy_and_corridor" });
+  renderAll();
+};
+
+document.getElementById("btn-refresh-firms").onclick = async () => {
+  state.snapshot = await apiPost("/api/hotspots/refresh", { prefer_live: true });
+  renderAll();
+};
+
+document.getElementById("inp-firms-csv").onchange = async (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const csvText = await file.text();
+  state.snapshot = await apiPost("/api/hotspots/csv", { csv_text: csvText });
+  renderAll();
+};
 
 document.getElementById("btn-reset-tamper").onclick = async () => {
   state.snapshot = await apiPost(`/api/nodes/${state.selectedNodeId}/reset-tamper`);
@@ -836,7 +970,8 @@ document.querySelectorAll("[data-preset]").forEach((btn) => {
   };
 });
 
-["inp-vis", "inp-cloud", "inp-mist", "inp-shade", "inp-dropout", "inp-hour", "inp-wind", "inp-temp"].forEach((id) => {
+["inp-vis", "inp-cloud", "inp-mist", "inp-shade", "inp-dropout", "inp-hour", "inp-wind", "inp-temp",
+ "inp-rw-vis", "inp-rw-aud", "inp-rw-dz", "inp-rw-th", "inp-rw-thresh", "inp-rw-rain"].forEach((id) => {
   document.getElementById(id).oninput = (e) => {
     const vid = id.replace("inp-", "val-");
     document.getElementById(vid).textContent = e.target.value;
@@ -855,12 +990,42 @@ document.getElementById("btn-apply-env").onclick = async () => {
     wind_speed_kmh: Number(document.getElementById("inp-wind").value),
     ambient_temp_c: Number(document.getElementById("inp-temp").value),
     wind_dir_deg: 75.0,
-    fog_mode_active: vis < 180,
+    fog_mode_active: vis < Number(document.getElementById("inp-rw-thresh").value),
   });
   renderAll();
 };
 
-["cost-topology", "cost-unit", "cost-spacing", "cost-radius", "cost-area", "cost-corridor", "cost-gw", "cost-wakes"].forEach((id) => {
+document.getElementById("btn-apply-rules").onclick = async () => {
+  state.snapshot = await apiPost("/api/rules", {
+    base_vision_weight: Number(document.getElementById("inp-rw-vis").value),
+    base_acoustic_weight: Number(document.getElementById("inp-rw-aud").value),
+    base_deadzone_weight: Number(document.getElementById("inp-rw-dz").value),
+    base_thermal_weight: Number(document.getElementById("inp-rw-th").value),
+    fog_visibility_threshold_m: Number(document.getElementById("inp-rw-thresh").value),
+    fog_transition_width_m: 60.0,
+    rain_optical_penalty: Number(document.getElementById("inp-rw-rain").value),
+    alert_confidence_threshold: 0.55,
+  });
+  renderAll();
+};
+
+document.getElementById("cost-area-unit").addEventListener("change", (ev) => {
+  const inp = document.getElementById("cost-area-val");
+  const cur = Number(inp.value) || 12;
+  inp.value = ev.target.value === "acres"
+    ? Math.round(cur * ACRES_PER_KM2)
+    : Math.max(1, Number((cur / ACRES_PER_KM2).toFixed(1)));
+  recalculateCost();
+});
+
+document.getElementById("cost-density").addEventListener("change", (ev) => {
+  const multMap = { corridor_sparse: 0.75, balanced_hybrid: 1.0, full_scale_dense: 1.5 };
+  document.getElementById("cost-density-mult").value = multMap[ev.target.value] || 1.0;
+  recalculateCost();
+});
+
+["cost-topology", "cost-density", "cost-density-mult", "cost-unit", "cost-area-unit", "cost-area-val",
+ "cost-spacing", "cost-radius", "cost-corridor", "cost-gw", "cost-wakes"].forEach((id) => {
   document.getElementById(id).addEventListener("input", recalculateCost);
 });
 

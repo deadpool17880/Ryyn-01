@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from plugins.template_hooks import CoreTelemetryAuditPlugin
 from ryyn1.cost_model import CostScaleConfig, calculate_deployment_cost
-from ryyn1.models import EnvironmentConditions, TriggerType
+from ryyn1.models import EnvironmentConditions, FusionRuleConfig, TriggerType
 from ryyn1.simulator import BUNDLED_DATA_DIR, PREP_DATA_DIR, RYYNMeshSimulator
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +46,18 @@ class SampleMediaRequest(BaseModel):
     media_type: str  # "image" or "audio"
     filename: str
     node_id: str | None = None
+
+
+class HotspotRefreshRequest(BaseModel):
+    prefer_live: bool = False
+
+
+class HotspotCSVRequest(BaseModel):
+    csv_text: str
+
+
+class ReplayRequest(BaseModel):
+    scenario: str = "subcanopy_and_corridor"
 
 
 def create_app() -> FastAPI:
@@ -95,6 +107,25 @@ def create_app() -> FastAPI:
     @app.post("/api/reset")
     def reset_simulation() -> dict[str, Any]:
         return sim.reset_simulation()
+
+    @app.post("/api/rules")
+    def update_rules(rules: FusionRuleConfig) -> dict[str, Any]:
+        return sim.update_fusion_rules(rules)
+
+    @app.post("/api/hotspots/refresh")
+    def refresh_hotspots(req: HotspotRefreshRequest) -> dict[str, Any]:
+        return sim.refresh_hotspots(prefer_live=req.prefer_live)
+
+    @app.post("/api/hotspots/csv")
+    def upload_hotspots_csv(req: HotspotCSVRequest) -> dict[str, Any]:
+        return sim.load_custom_firms_csv(req.csv_text)
+
+    @app.post("/api/replay")
+    def run_replay(req: ReplayRequest) -> dict[str, Any]:
+        try:
+            return sim.run_replay(req.scenario)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/environment")
     def update_environment(env: EnvironmentConditions) -> dict[str, Any]:

@@ -70,6 +70,7 @@
               <span><i class="dot tamper"></i>Tamper</span>
               <span><i class="dot offline"></i>Offline</span>
               <span><i class="dot gw"></i>LoRa GW</span>
+              <span><i class="dot firms"></i>FIRMS Macro</span>
             </div>
           </div>
           <div class="canvas-wrap">
@@ -78,6 +79,7 @@
               <label class="hud-check"><input type="checkbox" id="lyr-terrain" checked /> Terrain Relief</label>
               <label class="hud-check"><input type="checkbox" id="lyr-tiles" checked /> Tile Labels</label>
               <label class="hud-check"><input type="checkbox" id="lyr-roads" checked /> Roads &amp; Towns</label>
+              <label class="hud-check"><input type="checkbox" id="lyr-hotspots" checked /> FIRMS Macro</label>
               <label class="hud-check"><input type="checkbox" id="lyr-links" checked /> LoRa Links</label>
               <label class="hud-check"><input type="checkbox" id="lyr-radii" checked /> Coverage</label>
             </div>
@@ -99,6 +101,7 @@
               <button class="btn btn-warn" data-trigger="heat_fire_anomaly">Inject Heat / Smoke</button>
               <button class="btn btn-info" data-trigger="wildlife_anomaly">Inject Wildlife Anomaly</button>
               <button class="btn btn-tamper" data-trigger="anti_tamper">Trigger Anti-Tamper</button>
+              <button id="btn-replay-scenario" class="btn btn-secondary">Replay Nilgiri Sequence</button>
             </div>
           </div>
           <div id="sample-media-bar" class="sample-bar hidden">
@@ -140,7 +143,41 @@
 
       <div class="card">
         <div class="card-head">
-          <h2>Fleet Telemetry Matrix (Mounting, Canopy Shade, Solar Harvest &amp; Wake State)</h2>
+          <div>
+            <h2>Macro + Micro Correlation View (NASA FIRMS Hotspots ↔ RYYN-1 Ground Pods)</h2>
+            <p class="muted">Zero-API-key adapter reads local FIRMS VIIRS CSV; toggles live polling automatically when <code>FIRMS_MAP_KEY</code> is set</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span id="firms-source-badge" class="badge">LOCAL_CSV_OFFLINE</span>
+            <button id="btn-refresh-firms" class="btn btn-secondary">Reload / Poll FIRMS</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+              Load FIRMS CSV
+              <input id="inp-firms-csv" type="file" accept=".csv" style="display:none;" />
+            </label>
+          </div>
+        </div>
+        <div id="subcanopy-banner" class="note-box hidden" style="margin-bottom:10px;"></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hotspot ID</th>
+                <th>Coordinates</th>
+                <th>Brightness (TI4 K)</th>
+                <th>FRP (MW)</th>
+                <th>Confidence</th>
+                <th>Nearest RYYN-1 Pod</th>
+                <th>Correlation Status</th>
+              </tr>
+            </thead>
+            <tbody id="correlation-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Fleet Telemetry Matrix (360° Mounting, 180–200 ft Canopy Shade &amp; Wake State)</h2>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -217,6 +254,33 @@
 
           <div class="card">
             <div class="card-head">
+              <h2>Twist-Ready Sensor Weights &amp; Fog Rules</h2>
+            </div>
+            <div class="slider-grid">
+              <label>Base Vision Weight: <strong id="val-rw-vis">0.46</strong>
+                <input id="inp-rw-vis" type="range" min="0.05" max="0.85" step="0.05" value="0.46" />
+              </label>
+              <label>Base Acoustic Weight: <strong id="val-rw-aud">0.30</strong>
+                <input id="inp-rw-aud" type="range" min="0.05" max="0.85" step="0.05" value="0.30" />
+              </label>
+              <label>Base Dead-Zone Weight: <strong id="val-rw-dz">0.12</strong>
+                <input id="inp-rw-dz" type="range" min="0.00" max="0.50" step="0.02" value="0.12" />
+              </label>
+              <label>Base Thermal Weight: <strong id="val-rw-th">0.12</strong>
+                <input id="inp-rw-th" type="range" min="0.05" max="0.65" step="0.02" value="0.12" />
+              </label>
+              <label>Fog Threshold (m): <strong id="val-rw-thresh">190</strong>m
+                <input id="inp-rw-thresh" type="range" min="40" max="600" step="10" value="190" />
+              </label>
+              <label>Rain Optical Penalty: <strong id="val-rw-rain">0.35</strong>
+                <input id="inp-rw-rain" type="range" min="0.0" max="0.85" step="0.05" value="0.35" />
+              </label>
+            </div>
+            <button id="btn-apply-rules" class="btn btn-secondary">Apply Sensor Fusion Rules</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
               <h2>Fleet Solar Harvest vs Power Draw Trend</h2>
             </div>
             <svg id="power-chart" viewBox="0 0 540 180" class="power-svg"></svg>
@@ -240,17 +304,33 @@
                 <option value="2d_grid">Full 2D Uniform Grid</option>
               </select>
             </label>
+            <label>Deployment Density Preset
+              <select id="cost-density">
+                <option value="corridor_sparse">Corridor Pilot (0.75x Sparse)</option>
+                <option value="balanced_hybrid" selected>Balanced Corridor + Buffer (1.0x)</option>
+                <option value="full_scale_dense">Full-Scale Rollout (1.5x Dense)</option>
+              </select>
+            </label>
             <label>Unit Cost per RYYN-1 Pod (₹)
               <input id="cost-unit" type="number" min="2000" max="100000" step="500" value="15000" />
+            </label>
+            <label>Density Multiplier: <strong id="val-density-mult">1.0</strong>x
+              <input id="cost-density-mult" type="range" min="0.5" max="2.5" step="0.25" value="1.0" />
+            </label>
+            <label>Target Area Unit
+              <select id="cost-area-unit">
+                <option value="km2" selected>Square Kilometers (km²)</option>
+                <option value="acres">Acres</option>
+              </select>
+            </label>
+            <label>Target Area (<span id="lbl-area-unit">km²</span>): <strong id="val-area">12</strong>
+              <input id="cost-area-val" type="number" min="1" max="50000" step="1" value="12" />
             </label>
             <label>Grid / Fence Spacing (meters): <strong id="val-spacing">250</strong>m
               <input id="cost-spacing" type="range" min="50" max="600" step="10" value="250" />
             </label>
             <label>Sensor Coverage Radius (meters): <strong id="val-radius">150</strong>m
               <input id="cost-radius" type="range" min="50" max="400" step="10" value="150" />
-            </label>
-            <label>Target Reserve Area (km²): <strong id="val-area">12</strong> km²
-              <input id="cost-area" type="range" min="1" max="100" step="1" value="12" />
             </label>
             <label>High-Risk Border / Corridor Length (km): <strong id="val-corridor">15</strong> km
               <input id="cost-corridor" type="range" min="1" max="80" step="1" value="15" />

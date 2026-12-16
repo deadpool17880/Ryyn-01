@@ -11,6 +11,7 @@ from ryyn1.interfaces import RYYNExtensionPlugin
 from ryyn1.models import (
     EnvironmentConditions,
     FireAnomalyEvent,
+    FusionRuleConfig,
     HardwareProfile,
     MountType,
     PowerState,
@@ -160,6 +161,53 @@ def test_configurable_cost_and_scale_calculator() -> None:
     assert dense_grid.tdoa_triangulation_feasible is True
     assert sparse.tdoa_triangulation_feasible is False
 
+    acres_cfg = calculate_deployment_cost(
+        CostScaleConfig(
+            unit_cost_inr=15000.0,
+            topology="2d_grid",
+            deployment_density="full_scale_dense",
+            grid_spacing_m=250.0,
+            area_unit="acres",
+            target_area_value=2471.05381,
+        )
+    )
+    assert abs(acres_cfg.target_area_km2 - 10.0) < 0.05
+    assert acres_cfg.cost_per_acre_inr > 0
+    assert acres_cfg.probe_count > 160
+
+
+def test_zero_key_firms_adapter_and_macro_micro_correlation() -> None:
+    sim = RYYNMeshSimulator()
+    snap = sim.get_state_snapshot()
+    assert snap["hotspot_source_status"]["source_mode"] == "LOCAL_CSV_OFFLINE"
+    assert len(snap["hotspots"]) == 6
+    assert snap["correlation"]["confirmed_count"] == 0
+
+    # Refresh with prefer_live=True still succeeds cleanly offline when FIRMS_MAP_KEY is unset
+    refreshed = sim.refresh_hotspots(prefer_live=True)
+    assert len(refreshed["hotspots"]) == 6
+
+    # Fire near Sigur (RYYN-05) correlates with FIRMS-01; fire at Doddabetta (RYYN-09) is sub-canopy micro-only
+    sim.inject_event(TriggerType.HEAT_FIRE_ANOMALY, node_id="RYYN-05")
+    sim.inject_event(TriggerType.HEAT_FIRE_ANOMALY, node_id="RYYN-09")
+    after = sim.get_state_snapshot()
+    assert after["correlation"]["confirmed_count"] >= 1
+    assert any(a["node_id"] == "RYYN-09" for a in after["correlation"]["subcanopy_early_alerts"])
+
+
+def test_adjustable_fusion_rules_for_fog_twist() -> None:
+    env = EnvironmentConditions(visibility_m=300.0)
+    default_w = compute_degraded_weights(env)
+    custom_rules = FusionRuleConfig(
+        base_vision_weight=0.15,
+        base_acoustic_weight=0.55,
+        fog_visibility_threshold_m=450.0,
+    )
+    tuned_w = compute_degraded_weights(env, rules=custom_rules)
+    assert tuned_w.mode == "FOG_DEGRADED_ACOUSTIC_THERMAL"
+    assert tuned_w.acoustic_ml > default_w.acoustic_ml
+    assert tuned_w.vision_cv < default_w.vision_cv
+
 
 def test_fastapi_endpoints_end_to_end() -> None:
     client = TestClient(create_app())
@@ -194,3 +242,25 @@ def test_fastapi_endpoints_end_to_end() -> None:
     assert off_state["fleet_summary"]["online_pods"] == 9
     on_state = client.post("/api/nodes/RYYN-02/toggle-offline").json()
     assert on_state["fleet_summary"]["online_pods"] == 10
+
+    # Adjustable fusion rules, custom FIRMS CSV adapter, and synthetic replay endpoints
+    rules_resp = client.post(
+        "/api/rules",
+        json={"base_vision_weight": 0.25, "base_acoustic_weight": 0.45, "fog_visibility_threshold_m": 320.0},
+    )
+    assert rules_resp.status_code == 200
+    assert rules_resp.json()["fusion_rules"]["fog_visibility_threshold_m"] == 320.0
+
+    csv_resp = client.post(
+        "/api/hotspots/csv",
+        json={
+            "csv_text": "latitude,longitude,bright_ti4,frp,acq_date,acq_time,confidence\n11.563,76.652,349.0,25.0,2026-12-16,0900,h\n"
+        },
+    )
+    assert csv_resp.status_code == 200
+    assert csv_resp.json()["hotspot_source_status"]["source_mode"] == "UPLOADED_FIRMS_CSV"
+    assert len(csv_resp.json()["hotspots"]) == 1
+
+    replay_resp = client.post("/api/replay", json={"scenario": "subcanopy_and_corridor"})
+    assert replay_resp.status_code == 200
+    assert replay_resp.json()["fleet_summary"]["total_wakes"] >= 3

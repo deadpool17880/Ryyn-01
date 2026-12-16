@@ -9,12 +9,19 @@ from typing import Any
 
 import numpy as np
 
+from ryyn1.adapters import (
+    NILGIRIS_BBOX,
+    FIRMSAdapterRouter,
+    SyntheticTelemetryReplayAdapter,
+    correlate_macro_micro,
+)
 from ryyn1.degradation import apply_environment_to_nodes, compute_degraded_weights
 from ryyn1.detection import execute_wake_pipeline
 from ryyn1.event_bus import PluginEventBus
 from ryyn1.models import (
     EnvironmentConditions,
     FusedAlert,
+    FusionRuleConfig,
     HardwareProfile,
     MountType,
     PowerState,
@@ -60,6 +67,9 @@ class RYYNMeshSimulator:
         self.rng = np.random.default_rng(seed)
         self.tick_count = 0
         self.env = self._seed_initial_environment()
+        self.fusion_rules = FusionRuleConfig()
+        self.hotspot_adapter = FIRMSAdapterRouter(BUNDLED_DATA_DIR / "nilgiris_firms_hotspots.csv")
+        self.hotspots, self.hotspot_source_status = self.hotspot_adapter.load(prefer_live=False)
         self.nodes: list[RYYNNode] = self._build_default_nodes()
         self.alerts: deque[FusedAlert] = deque(maxlen=60)
         self.power_history: deque[dict[str, Any]] = deque(maxlen=48)
@@ -238,7 +248,9 @@ class RYYNMeshSimulator:
         target.wake_count += 1
         target.last_wake_reason = trigger_type
 
-        weights = compute_degraded_weights(self.env, active_node_ratio=self._active_node_ratio())
+        weights = compute_degraded_weights(
+            self.env, active_node_ratio=self._active_node_ratio(), rules=self.fusion_rules
+        )
         outcome = execute_wake_pipeline(
             node=target,
             all_nodes=self.nodes,
@@ -323,10 +335,34 @@ class RYYNMeshSimulator:
                 return True
         return False
 
+    def update_fusion_rules(self, rules: FusionRuleConfig) -> dict[str, Any]:
+        """Update sensor weights and fog-degradation rules live without restart."""
+        self.fusion_rules = rules
+        return self.get_state_snapshot()
+
+    def refresh_hotspots(self, prefer_live: bool = False) -> dict[str, Any]:
+        """Reload macro hotspots from local CSV or optional FIRMS_MAP_KEY API."""
+        self.hotspots, self.hotspot_source_status = self.hotspot_adapter.load(prefer_live=prefer_live)
+        return self.get_state_snapshot()
+
+    def load_custom_firms_csv(self, csv_text: str) -> dict[str, Any]:
+        """Load user-provided NASA FIRMS CSV text into the zero-key adapter."""
+        self.hotspot_adapter.local_adapter.set_custom_csv(csv_text)
+        return self.refresh_hotspots(prefer_live=False)
+
+    def run_replay(self, scenario_name: str = "subcanopy_and_corridor") -> dict[str, Any]:
+        """Replay a multi-step synthetic ground telemetry scenario."""
+        for trigger, nid, hint in SyntheticTelemetryReplayAdapter.get_sequence(scenario_name):
+            self.inject_event(trigger_type=trigger, node_id=nid, species_hint=hint)
+        return self.get_state_snapshot()
+
     def reset_simulation(self) -> dict[str, Any]:
         """Reset mesh nodes, alerts, and environment back to clean initial baseline."""
         self.tick_count = 0
         self.env = self._seed_initial_environment()
+        self.fusion_rules = FusionRuleConfig()
+        self.hotspot_adapter.local_adapter.clear_custom_csv()
+        self.hotspots, self.hotspot_source_status = self.hotspot_adapter.load(prefer_live=False)
         self.nodes = self._build_default_nodes()
         self.alerts.clear()
         self.power_history.clear()
@@ -339,13 +375,18 @@ class RYYNMeshSimulator:
 
     def get_state_snapshot(self) -> dict[str, Any]:
         """Return full serializable snapshot for API & dashboard rendering."""
-        weights = compute_degraded_weights(self.env, active_node_ratio=self._active_node_ratio())
+        weights = compute_degraded_weights(
+            self.env, active_node_ratio=self._active_node_ratio(), rules=self.fusion_rules
+        )
         pods = [n for n in self.nodes if not n.is_gateway]
         online_pods = [n for n in pods if n.power_state != PowerState.OFFLINE]
+        correlation = correlate_macro_micro(self.hotspots, self.nodes, list(self.alerts))
 
         return {
             "tick": self.tick_count,
+            "bbox": NILGIRIS_BBOX,
             "environment": self.env.model_dump(),
+            "fusion_rules": self.fusion_rules.model_dump(),
             "modality_weights": weights.model_dump(),
             "hardware_profile": self.hardware.model_dump(),
             "fleet_summary": {
@@ -358,6 +399,9 @@ class RYYNMeshSimulator:
                 "total_wakes": sum(n.wake_count for n in pods),
             },
             "nodes": [n.model_dump() for n in self.nodes],
+            "hotspots": [h.model_dump() for h in self.hotspots],
+            "hotspot_source_status": self.hotspot_source_status,
+            "correlation": correlation,
             "alerts": [a.model_dump() for a in self.alerts],
             "last_mems_pipeline": self.last_mems_pipeline,
             "power_history": list(self.power_history),

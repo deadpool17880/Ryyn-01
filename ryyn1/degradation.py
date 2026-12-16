@@ -4,24 +4,28 @@ from __future__ import annotations
 
 import math
 
-from ryyn1.models import EnvironmentConditions, ModalityWeights, PowerState, RYYNNode
+from ryyn1.models import EnvironmentConditions, FusionRuleConfig, ModalityWeights, PowerState, RYYNNode
 
 
 def compute_degraded_weights(
     env: EnvironmentConditions,
     active_node_ratio: float = 1.0,
+    rules: FusionRuleConfig | None = None,
 ) -> ModalityWeights:
     """Dynamically reweight vision, acoustic, dead-zone, and thermal signals by visibility."""
-    # Smooth sigmoid roll-off: optical CV dominates above 450 m, drops below 180 m mist/smoke
-    vision_rel = 1.0 / (1.0 + math.exp(-(env.visibility_m - 190.0) / 60.0))
-    rain_penalty = 1.0 - 0.35 * (env.rain_mist_pct / 100.0)
+    cfg = rules or FusionRuleConfig()
+    # Smooth sigmoid roll-off driven by twist-ready threshold & transition width
+    exponent = max(-40.0, min(40.0, -(env.visibility_m - cfg.fog_visibility_threshold_m) / cfg.fog_transition_width_m))
+    vision_rel = 1.0 / (1.0 + math.exp(exponent))
+    rain_penalty = 1.0 - cfg.rain_optical_penalty * (env.rain_mist_pct / 100.0)
     vision_rel *= max(0.2, rain_penalty)
 
+    fallback_boost = 1.0 - vision_rel
     raw = {
-        "vision_cv": 0.46 * vision_rel * max(0.15, active_node_ratio),
-        "acoustic_ml": 0.30 + 0.28 * (1.0 - vision_rel),
-        "deadzone_index": 0.12 + 0.16 * (1.0 - vision_rel),
-        "thermal_ir": 0.12 + 0.14 * (1.0 - vision_rel),
+        "vision_cv": cfg.base_vision_weight * vision_rel * max(0.15, active_node_ratio),
+        "acoustic_ml": cfg.base_acoustic_weight + 0.28 * fallback_boost,
+        "deadzone_index": cfg.base_deadzone_weight + 0.16 * fallback_boost,
+        "thermal_ir": cfg.base_thermal_weight + 0.14 * fallback_boost,
     }
     total = sum(raw.values())
     w_v = round(raw["vision_cv"] / total, 3)
@@ -29,13 +33,13 @@ def compute_degraded_weights(
     w_d = round(raw["deadzone_index"] / total, 3)
     w_t = round(1.0 - (w_v + w_a + w_d), 3)
 
-    if env.visibility_m < 180.0 or env.fog_mode_active:
+    if env.visibility_m < cfg.fog_visibility_threshold_m or env.fog_mode_active:
         mode = "FOG_DEGRADED_ACOUSTIC_THERMAL"
         rationale = (
-            f"Visibility {env.visibility_m:.0f}m degrades optical CV ({w_v:.0%}); "
+            f"Visibility {env.visibility_m:.0f}m (<{cfg.fog_visibility_threshold_m:.0f}m) degrades optical CV ({w_v:.0%}); "
             f"trust shifted to Acoustic MEMS ({w_a:.0%}), Dead-Zone ({w_d:.0%}), and Thermal IR ({w_t:.0%})."
         )
-    elif env.visibility_m < 450.0:
+    elif env.visibility_m < cfg.fog_visibility_threshold_m * 2.4:
         mode = "MIST_TRANSITION"
         rationale = (
             f"Partial mist ({env.visibility_m:.0f}m); balanced optical ({w_v:.0%}) "
