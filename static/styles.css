@@ -153,14 +153,15 @@ body {
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--muted);
-  transition: border-color 0.18s ease, color 0.18s ease;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.24s var(--ease-squash);
 }
 .squash-switch:hover { border-color: var(--border-strong); color: var(--text); }
+.squash-switch:active { transform: scale(0.94, 1.05); }
 .squash-switch input { position: absolute; opacity: 0; pointer-events: none; }
 .squash-track {
   position: relative;
-  width: 30px;
-  height: 17px;
+  width: 32px;
+  height: 18px;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.25);
   transition: background-color 0.22s ease;
@@ -169,25 +170,39 @@ body {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
   background: #f8fafc;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transition:
-    transform 0.34s var(--ease-squash),
+    transform 0.38s var(--ease-squash),
     width 0.18s var(--ease-out);
 }
-.squash-switch input:checked + .squash-track { background: var(--accent); }
+.squash-switch input:checked + .squash-track { background: var(--accent); box-shadow: 0 0 10px rgba(16, 185, 129, 0.35); }
 .squash-switch input:checked + .squash-track .squash-thumb {
-  transform: translateX(13px);
+  transform: translateX(14px);
+  animation: thumbSquashOn 0.38s var(--ease-squash);
+}
+.squash-switch input:not(:checked) + .squash-track .squash-thumb {
+  animation: thumbSquashOff 0.36s var(--ease-squash);
+}
+@keyframes thumbSquashOn {
+  0% { transform: translateX(0) scaleX(1.32) scaleY(0.76); }
+  55% { transform: translateX(16px) scaleX(0.88) scaleY(1.12); }
+  100% { transform: translateX(14px) scale(1); }
+}
+@keyframes thumbSquashOff {
+  0% { transform: translateX(14px) scaleX(1.32) scaleY(0.76); }
+  55% { transform: translateX(-2px) scaleX(0.88) scaleY(1.12); }
+  100% { transform: translateX(0) scale(1); }
 }
 .squash-switch:active .squash-thumb {
-  width: 17px;
-  transform: scaleY(0.84);
+  width: 18px;
+  transform: scaleY(0.82);
 }
 .squash-switch:active input:checked + .squash-track .squash-thumb {
-  transform: translateX(9px) scaleY(0.84);
+  transform: translateX(10px) scaleY(0.82);
 }
 .squash-switch input:checked ~ .squash-text { color: var(--text); }
 
@@ -201,10 +216,10 @@ body {
   color: var(--text);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease, transform 0.22s var(--ease-squash);
+  transition: background-color 0.15s ease, transform 0.28s var(--ease-squash);
 }
-.squash-check:hover { background: rgba(255, 255, 255, 0.05); }
-.squash-check:active { transform: scale(0.95, 1.04); }
+.squash-check:hover { background: rgba(255, 255, 255, 0.06); }
+.squash-check:active { transform: scale(0.93, 1.06); }
 .squash-check input { accent-color: var(--accent); margin: 0; width: 14px; height: 14px; cursor: pointer; }
 
 /* 2) VELOCITY TILT CARDS + 3) SKELETON HANDOFF */
@@ -230,7 +245,7 @@ body {
   box-shadow: var(--shadow-sm);
   transform-style: preserve-3d;
   will-change: transform;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.25s ease;
 }
 .kpi-card::after {
   content: "";
@@ -238,14 +253,14 @@ body {
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    220px circle at var(--tilt-mx, 50%) var(--tilt-my, 50%),
-    rgba(52, 211, 153, 0.12),
-    transparent 65%
+    240px circle at var(--tilt-mx, 50%) var(--tilt-my, 50%),
+    rgba(52, 211, 153, 0.18),
+    transparent 62%
   );
   opacity: 0;
   transition: opacity 0.22s ease;
 }
-.kpi-card:hover { border-color: var(--border-strong); }
+.kpi-card:hover { border-color: var(--border-strong); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); }
 .kpi-card:hover::after { opacity: 1; }
 .kpi-label { font-size: 0.69rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.06em; font-weight: 600; }
 .kpi-value {
@@ -473,44 +488,49 @@ body.is-loading .skeleton-card .skeleton-target,
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: 44px;
+  width: 92px;
   height: 32px;
   border-radius: 999px;
   background: var(--glass);
   backdrop-filter: blur(10px);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-sm);
-  transition: width 0.34s var(--ease-spring), border-color 0.2s ease, border-radius 0.24s ease;
+  transition: width 0.36s var(--ease-spring), border-color 0.2s ease, border-radius 0.24s ease;
   overflow: visible;
 }
 .search-expand.expanded {
-  width: 300px;
+  width: 310px;
   border-radius: 10px;
-  border-color: var(--border-strong);
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.16), var(--shadow-md);
 }
 .search-trigger {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  width: 42px;
+  gap: 5px;
+  padding-inline: 10px 8px;
   height: 30px;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
 }
 .search-trigger:hover { color: var(--accent-bright); }
+.search-expand.expanded .search-trigger-label,
+.search-expand.expanded .search-hint-key { display: none; }
+.search-expand.expanded .search-trigger { padding-inline: 10px 4px; }
 .search-hint-key {
   font-family: var(--font-mono);
   font-size: 0.62rem;
   padding: 0 4px;
   border-radius: 4px;
   border: 1px solid var(--border);
-  opacity: 0.75;
+  color: var(--muted);
 }
-.search-expand.expanded .search-hint-key { display: none; }
 #map-search-input {
   width: 0;
   opacity: 0;
@@ -522,7 +542,7 @@ body.is-loading .skeleton-card .skeleton-target,
   transition: width 0.28s var(--ease-out), opacity 0.2s ease;
 }
 .search-expand.expanded #map-search-input {
-  width: calc(100% - 66px);
+  width: calc(100% - 62px);
   opacity: 1;
   padding-right: 6px;
 }
@@ -760,15 +780,22 @@ html[data-theme="light"] .btn-tamper { color: #6b21a8; }
 .hold-confirm .hold-fill {
   position: absolute;
   inset: 0;
-  background: currentColor;
-  opacity: 0.24;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.28), currentColor);
+  opacity: 0.34;
   transform-origin: left center;
   transform: scaleX(var(--hold-progress, 0));
   transition: transform 0.04s linear;
   pointer-events: none;
   z-index: 1;
 }
-.hold-confirm.is-holding { transform: scale(0.97); border-color: currentColor; }
+.hold-confirm.is-holding { transform: scale(0.96); border-color: currentColor; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14); }
+.hold-confirm.hold-nudge { animation: holdNudgeShake 0.34s ease-out; border-color: var(--warn) !important; }
+@keyframes holdNudgeShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  55% { transform: translateX(4px); }
+  80% { transform: translateX(-2px); }
+}
 
 .btn-progress::after {
   content: "";

@@ -68,9 +68,12 @@ def create_app() -> FastAPI:
 
     app.state.simulator = sim
 
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def serve_index() -> FileResponse:
-        return FileResponse(STATIC_DIR / "index.html")
+        return FileResponse(
+            STATIC_DIR / "index.html",
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
 
     @app.get("/api/state")
     def get_state() -> dict[str, Any]:

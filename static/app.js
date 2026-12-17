@@ -255,25 +255,21 @@ function renderStaticBasemap(vp, layers) {
   ctx.fillStyle = isGoogleLightBasemap ? "#e5e9e6" : "#08120e";
   ctx.fillRect(0, 0, width, height);
 
-  // 1) Offline DEM shaded relief base (instant, zero network dependency)
-  if (
-    (layers.terrain || state.basemapMode === "offline_relief") &&
-    state.terrainImg &&
-    state.terrainImg.complete &&
-    state.mapContext?.terrain_bounds
-  ) {
+  // 1) Offline DEM shaded relief base (instant fallback or Offline Relief mode)
+  const useOfflineBase = state.basemapMode === "offline_relief";
+  if (state.terrainImg && state.terrainImg.complete && state.mapContext?.terrain_bounds) {
     const tb = state.mapContext.terrain_bounds;
     const tl = projectToCanvas(tb.lat_north, tb.lon_west, vp);
     const br = projectToCanvas(tb.lat_south, tb.lon_east, vp);
     ctx.save();
-    ctx.globalAlpha = state.basemapMode === "offline_relief" ? 0.96 : 0.72;
+    ctx.globalAlpha = useOfflineBase ? 0.96 : 0.45;
     ctx.drawImage(state.terrainImg, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
     ctx.restore();
   }
 
   // 2) Live Basemap Tiles (Google Topo / Google Street / NASA Worldview) or Offline XYZ fallback
   let liveDrawn = 0;
-  const intZ = Math.min(16, Math.max(9, Math.round(vp.zoom)));
+  const intZ = Math.min(16, Math.max(9, Math.round(vp.z)));
   if (state.basemapMode === "google_topo") {
     liveDrawn = drawXYZLayer(
       ctx,
@@ -281,7 +277,7 @@ function renderStaticBasemap(vp, layers) {
       "gp",
       intZ,
       (z, x, y) => `https://mt${(x + y) & 3}.google.com/vt/lyrs=p&x=${x}&y=${y}&z=${z}`,
-      layers.terrain ? 0.86 : 1.0
+      1.0
     );
   } else if (state.basemapMode === "google_street") {
     liveDrawn = drawXYZLayer(
@@ -290,10 +286,10 @@ function renderStaticBasemap(vp, layers) {
       "gm",
       intZ,
       (z, x, y) => `https://mt${(x + y) & 3}.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}`,
-      layers.terrain ? 0.88 : 1.0
+      1.0
     );
   } else if (state.basemapMode === "nasa_earth") {
-    // NASA GIBS VIIRS NOAA-20 True Color (native up to Level9 -> z9 tiles cleanly scaled) + high-res satellite detail at z>=12
+    // NASA GIBS VIIRS NOAA-20 True Color + high-res satellite detail on zoom
     liveDrawn = drawXYZLayer(
       ctx,
       vp,
@@ -301,29 +297,29 @@ function renderStaticBasemap(vp, layers) {
       9,
       (z, x, y) =>
         `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`,
-      0.86
+      0.94
     );
-    if (vp.zoom >= 11.2) {
-      drawXYZLayer(
+    if (vp.z >= 11.1) {
+      liveDrawn += drawXYZLayer(
         ctx,
         vp,
         "gsat",
         intZ,
         (z, x, y) => `https://mt${(x + y) & 3}.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}`,
-        0.52
+        0.74
       );
     }
   }
 
-  // Softly tint bright Google light tiles in Dark mode so neon telemetry & thermal pixels stay crisp
+  // Subtle dark tint on Google bright tiles only in Dark mode so neon telemetry pops while Google map features remain unmistakable
   if (liveDrawn > 0 && !isLightTheme && (state.basemapMode === "google_topo" || state.basemapMode === "google_street")) {
-    ctx.fillStyle = "rgba(7, 12, 10, 0.34)";
+    ctx.fillStyle = layers.terrain ? "rgba(7, 12, 10, 0.22)" : "rgba(7, 12, 10, 0.12)";
     ctx.fillRect(0, 0, width, height);
   }
 
   // Fallback local prepared tiles if offline or on offline_relief
   if ((state.basemapMode === "offline_relief" || (layers.tiles && liveDrawn === 0)) && state.mapContext?.tiles_available) {
-    const locZ = Math.min(13, Math.max(10, Math.round(vp.zoom)));
+    const locZ = Math.min(13, Math.max(10, Math.round(vp.z)));
     drawXYZLayer(
       ctx,
       vp,
@@ -422,7 +418,7 @@ function renderStaticBasemap(vp, layers) {
           else ctx.lineTo(p.x, p.y);
         });
         ctx.strokeStyle = "rgba(56, 189, 248, 0.62)";
-        ctx.lineWidth = vp.zoom > 12 ? 2.8 : 2.0;
+        ctx.lineWidth = vp.z > 12 ? 2.8 : 2.0;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.stroke();
@@ -525,7 +521,7 @@ function renderStaticBasemap(vp, layers) {
     });
     for (const st of sortedSettlements) {
       const major = ["town", "city"].includes(st.place) || priorityNames.some((k) => st.name.includes(k));
-      if (!major && vp.zoom < 11.8) continue;
+      if (!major && vp.z < 11.8) continue;
       const p = projectToCanvas(st.lat, st.lon, vp);
       if (p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) continue;
       ctx.font = major ? "700 10.5px Inter, sans-serif" : "500 9.5px Inter, sans-serif";
@@ -803,7 +799,15 @@ function renderMap() {
     ctx.stroke();
 
     ctx.font = "700 9.5px JetBrains Mono, ui-monospace, monospace";
-    drawTextHalo(ctx, node.node_id, p.x + 9, p.y + 3, "#f1f5f9");
+    const podOffsets = {
+      "RYYN-01": [-54, -9],
+      "RYYN-02": [-54, 12],
+      "RYYN-03": [10, -8],
+      "RYYN-04": [10, 4],
+      "RYYN-05": [10, 14],
+    };
+    const [ox, oy] = podOffsets[node.node_id] || [10, 3];
+    drawTextHalo(ctx, node.node_id, p.x + ox, p.y + oy, "#f1f5f9");
   }
 
   drawMapHud(ctx, vp);
@@ -1070,9 +1074,9 @@ function setupMagneticButtons() {
   document.querySelectorAll(".magnetic-btn").forEach((btn) => {
     btn.addEventListener("pointermove", (e) => {
       const r = btn.getBoundingClientRect();
-      const dx = ((e.clientX - (r.left + r.width / 2)) / Math.max(1, r.width / 2)) * 4;
-      const dy = ((e.clientY - (r.top + r.height / 2)) / Math.max(1, r.height / 2)) * 3;
-      btn.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
+      const dx = ((e.clientX - (r.left + r.width / 2)) / Math.max(1, r.width / 2)) * 6;
+      const dy = ((e.clientY - (r.top + r.height / 2)) / Math.max(1, r.height / 2)) * 4;
+      btn.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(1.02)`;
     });
     btn.addEventListener("pointerleave", () => {
       btn.style.transform = "";
@@ -1083,12 +1087,13 @@ function setupMagneticButtons() {
 function setupVelocityTiltCards() {
   if (REDUCED_MOTION) return;
   document.querySelectorAll(".velocity-tilt").forEach((card) => {
-    let lastX = 0, lastT = 0, rx = 0, ry = 0, trx = 0, tryy = 0, raf = 0;
+    let lastX = 0, lastT = 0, rx = 0, ry = 0, trx = 0, tryy = 0, scale = 1, tScale = 1, raf = 0;
     const animate = () => {
       rx += (trx - rx) * 0.22;
       ry += (tryy - ry) * 0.22;
-      card.style.transform = `perspective(820px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-      if (Math.abs(rx - trx) > 0.05 || Math.abs(ry - tryy) > 0.05) {
+      scale += (tScale - scale) * 0.22;
+      card.style.transform = `perspective(760px) scale(${scale.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      if (Math.abs(rx - trx) > 0.05 || Math.abs(ry - tryy) > 0.05 || Math.abs(scale - tScale) > 0.002) {
         raf = requestAnimationFrame(animate);
       } else {
         raf = 0;
@@ -1100,11 +1105,12 @@ function setupVelocityTiltCards() {
       const nx = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
       const ny = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
       const now = performance.now();
-      const vx = lastT ? Math.max(-1.5, Math.min(1.5, (e.clientX - lastX) / Math.max(8, now - lastT))) : 0;
+      const vx = lastT ? Math.max(-1.8, Math.min(1.8, (e.clientX - lastX) / Math.max(8, now - lastT))) : 0;
       lastX = e.clientX;
       lastT = now;
-      trx = -ny * 5.2;
-      tryy = nx * 5.8 + vx * 2.1;
+      trx = -ny * 7.2;
+      tryy = nx * 7.8 + vx * 2.8;
+      tScale = 1.014;
       card.style.setProperty("--tilt-mx", `${((nx + 0.5) * 100).toFixed(1)}%`);
       card.style.setProperty("--tilt-my", `${((ny + 0.5) * 100).toFixed(1)}%`);
       if (!raf) raf = requestAnimationFrame(animate);
@@ -1113,6 +1119,7 @@ function setupVelocityTiltCards() {
       lastT = 0;
       trx = 0;
       tryy = 0;
+      tScale = 1;
       if (!raf) raf = requestAnimationFrame(animate);
     });
   });
@@ -1126,34 +1133,51 @@ function attachHoldConfirm(btn, onConfirm) {
   let raf = 0;
   let start = 0;
   let confirmed = false;
+  let wasHolding = false;
 
-  const cancelHold = () => {
+  const cancelHold = (showShortTapHint = false) => {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    const elapsed = performance.now() - start;
     btn.classList.remove("is-holding");
     btn.style.setProperty("--hold-progress", "0");
-    if (!confirmed && labelEl) labelEl.textContent = defaultLabel;
+    if (!confirmed && labelEl) {
+      if (showShortTapHint && wasHolding && elapsed > 20 && elapsed < holdMs) {
+        btn.classList.remove("hold-nudge");
+        void btn.offsetWidth;
+        btn.classList.add("hold-nudge");
+        labelEl.textContent = "Hold 0.6s ↓";
+        setTimeout(() => {
+          btn.classList.remove("hold-nudge");
+          if (labelEl && !btn.classList.contains("is-holding")) labelEl.textContent = defaultLabel;
+        }, 700);
+      } else {
+        labelEl.textContent = defaultLabel;
+      }
+    }
+    wasHolding = false;
   };
 
   const beginHold = (e) => {
     if (e.button && e.button !== 0) return;
     if (btn.disabled) return;
     confirmed = false;
+    wasHolding = true;
     start = performance.now();
     btn.classList.add("is-holding");
-    if (labelEl) labelEl.textContent = "Keep holding…";
+    if (labelEl) labelEl.textContent = "Holding…";
 
     const step = (now) => {
       const p = Math.min(1, (now - start) / holdMs);
       btn.style.setProperty("--hold-progress", p.toFixed(3));
       if (p >= 1) {
         confirmed = true;
-        cancelHold();
+        cancelHold(false);
         if (labelEl) labelEl.textContent = "Confirmed ✓";
         Promise.resolve(onConfirm()).finally(() => {
           setTimeout(() => {
             if (labelEl) labelEl.textContent = defaultLabel;
-          }, 850);
+          }, 900);
         });
       } else {
         raf = requestAnimationFrame(step);
@@ -1163,9 +1187,9 @@ function attachHoldConfirm(btn, onConfirm) {
   };
 
   btn.addEventListener("pointerdown", beginHold);
-  btn.addEventListener("pointerup", cancelHold);
-  btn.addEventListener("pointerleave", cancelHold);
-  btn.addEventListener("pointercancel", cancelHold);
+  btn.addEventListener("pointerup", () => cancelHold(true));
+  btn.addEventListener("pointerleave", () => cancelHold(false));
+  btn.addEventListener("pointercancel", () => cancelHold(false));
   btn.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
       e.preventDefault();
@@ -1173,7 +1197,7 @@ function attachHoldConfirm(btn, onConfirm) {
     }
   });
   btn.addEventListener("keyup", (e) => {
-    if (e.key === "Enter" || e.key === " ") cancelHold();
+    if (e.key === "Enter" || e.key === " ") cancelHold(true);
   });
 }
 
@@ -1181,18 +1205,21 @@ async function runWithButtonProgress(btn, busyLabel, doneLabel, task) {
   if (!btn) return task();
   const labelEl = btn.querySelector(".btn-label");
   const orig = labelEl ? labelEl.textContent : btn.textContent;
+  const startedAt = performance.now();
   btn.disabled = true;
   btn.classList.add("is-busy");
   if (labelEl) labelEl.textContent = busyLabel;
   try {
     const out = await task();
+    const waitMore = Math.max(0, 280 - (performance.now() - startedAt));
+    if (waitMore > 0) await new Promise((r) => setTimeout(r, waitMore));
     btn.classList.remove("is-busy");
     btn.classList.add("is-done");
     if (labelEl) labelEl.textContent = doneLabel;
     setTimeout(() => {
       btn.classList.remove("is-done");
       if (labelEl) labelEl.textContent = orig;
-    }, 800);
+    }, 900);
     return out;
   } catch (err) {
     btn.classList.remove("is-busy");
@@ -1542,6 +1569,7 @@ async function init() {
     fetch("/api/state").then((r) => r.json()),
     fetch("/api/map/context").then((r) => r.json()),
     fetch("/api/samples").then((r) => r.json()),
+    REDUCED_MOTION ? Promise.resolve() : new Promise((r) => setTimeout(r, 240)),
   ]);
   state.snapshot = stateResp;
   state.mapContext = ctxResp;
