@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from plugins.modules import CorridorPulsePlugin, PyroGuardPlugin
 from plugins.template_hooks import CoreTelemetryAuditPlugin
 from ryyn1.cost_model import CostScaleConfig, calculate_deployment_cost
 from ryyn1.models import EnvironmentConditions, FusionRuleConfig, TriggerType
@@ -65,6 +66,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title="RYYN-1 Forest Intelligence Mesh", version="0.1.0")
     sim = RYYNMeshSimulator()
     sim.event_bus.register(CoreTelemetryAuditPlugin())
+    pyro, corridor = PyroGuardPlugin(), CorridorPulsePlugin()
+    sim.event_bus.register(pyro)
+    sim.event_bus.register(corridor)
 
     app.state.simulator = sim
 
@@ -74,6 +78,10 @@ def create_app() -> FastAPI:
             STATIC_DIR / "index.html",
             headers={"Cache-Control": "no-store, max-age=0"},
         )
+
+    @app.get("/api/modules")
+    def modules() -> dict[str, Any]:
+        return {"pyro": list(pyro.incidents), "corridor": list(corridor.tracks)}
 
     @app.get("/api/state")
     def get_state() -> dict[str, Any]:
@@ -109,6 +117,8 @@ def create_app() -> FastAPI:
 
     @app.post("/api/reset")
     def reset_simulation() -> dict[str, Any]:
+        pyro.incidents.clear()
+        corridor.tracks.clear()
         return sim.reset_simulation()
 
     @app.post("/api/rules")
