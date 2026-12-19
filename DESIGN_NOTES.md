@@ -9,7 +9,7 @@ The dashboard has been updated to follow the approved field-operations visual di
 - The existing map canvas, pan/zoom/recenter interactions, search, simulation menu, deployment calculator, and API-backed simulation flows are retained.
 
 ## Map data and accuracy
-The map continues to use the repository's bundled Nilgiri hillshade and OSM-derived roads, settlements, water features, and reserve boundaries. NASA FIRMS markers use the bundled sample hotspot dataset unless live FIRMS polling is configured. Google Maps was used only as a design/interaction reference; Google basemap tiles are not embedded. The interface labels sample data accordingly and does not claim the sample feed is live.
+The map renders real Web Mercator satellite and topographic basemap layers (Google Satellite default, Google Terrain, NASA Worldview VIIRS reflectance, plus bundled Nilgiri SRTM hillshade offline fallback) overlaid with OSM-derived roads, settlements, water features, and reserve boundaries. NASA FIRMS markers use the bundled sample hotspot dataset unless live FIRMS polling is configured.
 
 ## Performance notes
-The map is rendered on the existing canvas and redraws only when the view or data changes. Motion respects `prefers-reduced-motion`. This package has passed the automated Python test suite and JavaScript syntax validation; device-specific frame-rate and browser profiling should still be performed on the deployment hardware.
+The map renders in Web Mercator on a HiDPI canvas with a bounded tile cache, precomputed Path2D geometry, and collision-culled labels, while CSS transforms/opacity drive all 9 tactile UI transitions and respect `prefers-reduced-motion`.

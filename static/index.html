@@ -1,28 +1,174 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f5f7f4">
-  <meta name="description" content="RYYN — forest intelligence for the Nilgiris">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f4f6f1" />
+  <meta name="description" content="RYYN — Forest Intelligence Mesh for the Nilgiris" />
   <title>RYYN — Forest Intelligence</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
-  <canvas id="map" aria-label="Interactive Nilgiris forest intelligence map"></canvas>
+<body class="booting">
+  <canvas id="map" aria-label="Interactive Nilgiris satellite and sensor mesh map"></canvas>
   <div class="map-vignette" aria-hidden="true"></div>
+
+  <!-- TOP GLASS HEADER -->
   <header class="topbar">
-    <a class="brand" href="#" aria-label="RYYN home"><span class="brand-mark"><i></i><i></i><i></i></span><span><b>RYYN</b><small>FOREST INTELLIGENCE</small></span></a>
-    <nav class="seg" id="tabs" aria-label="Workspace sections"><i class="pill"></i><button data-t="mesh" class="on">Overview</button><button data-t="pyro">Pyro-Guard</button><button data-t="corr">CorridorPulse</button><button data-t="cost">Deployment</button></nav>
+    <a class="brand" href="#" aria-label="RYYN home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><b>RYYN</b><small>FOREST INTELLIGENCE</small></span>
+    </a>
+
+    <!-- Tab Pill Glide Navigation -->
+    <nav class="seg nav-tabs" id="tabs" role="tablist" aria-label="Workspace sections">
+      <i class="pill" aria-hidden="true"></i>
+      <button type="button" role="tab" data-t="mesh" class="on" aria-selected="true">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+        <span>Overview</span>
+      </button>
+      <button type="button" role="tab" data-t="pyro" aria-selected="false">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        <span>Pyro-Guard</span>
+      </button>
+      <button type="button" role="tab" data-t="corr" aria-selected="false">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span>CorridorPulse</span>
+      </button>
+      <button type="button" role="tab" data-t="cost" aria-selected="false">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m2 12 8.58 3.91a2 2 0 0 0 1.66 0L20.8 12"/><path d="m2 17 8.58 3.91a2 2 0 0 0 1.66 0L20.8 17"/></svg>
+        <span>Deployment</span>
+      </button>
+    </nav>
+
+    <!-- Right Tools: Search Expand + Origin-Aware Simulate Menu -->
     <div class="tools">
-      <form class="search" id="search" autocomplete="off"><button type="button" id="sbtn" aria-label="Search map"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button><input id="sq" placeholder="Search pods, places…" list="places"><datalist id="places"></datalist></form>
-      <div class="menuwrap"><button class="btn mag" id="mbtn"><span class="live-dot"></span> Simulate <span class="chev">⌄</span></button><div class="menu" id="menu"><label>TRIGGER SCENARIO</label><button data-ev="wildlife_anomaly"><i class="mi wildlife">⌁</i> Wildlife movement</button><button data-ev="heat_fire_anomaly"><i class="mi fire">↗</i> Fire anomaly</button><button data-ev="gunshot_poaching"><i class="mi sound">◖</i> Acoustic event</button><button data-ev="anti_tamper"><i class="mi tamper">⌑</i> Pod tampering</button><div class="menu-sep"></div><button data-ev="step"><i class="mi">＋</i> Advance 15 minutes</button></div></div>
+      <div class="search-wrap" id="search-wrap">
+        <form class="search" id="search" autocomplete="off">
+          <button type="button" id="sbtn" class="search-trigger" aria-label="Search locations" aria-expanded="false" title="Search pods, reserves, hotspots (/)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="search-pill-hint">Search</span>
+            <kbd class="search-kbd">/</kbd>
+          </button>
+          <input id="sq" type="text" placeholder="Search locations, pods, reserves…" aria-label="Search Nilgiris locations" />
+          <button type="button" id="sfocus" class="search-focus" title="Recenter Nilgiris" aria-label="Recenter map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </button>
+        </form>
+        <div class="search-results hidden" id="search-results" role="listbox"></div>
+      </div>
+
+      <div class="menuwrap">
+        <button class="btn mag" id="mbtn" type="button" aria-expanded="false">
+          <span class="mag-inner">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>Simulate</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="menu origin-menu" id="menu" role="menu">
+          <div class="menu-head">TRIGGER SCENARIO</div>
+          <button type="button" data-ev="wildlife_anomaly"><i class="mi wildlife">⌁</i> Wildlife movement</button>
+          <button type="button" data-ev="heat_fire_anomaly"><i class="mi fire">↗</i> Thermal / fire anomaly</button>
+          <button type="button" data-ev="gunshot_poaching"><i class="mi sound">◉</i> Acoustic gunshot event</button>
+          <button type="button" data-ev="anti_tamper"><i class="mi tamper">⌑</i> Pod tamper alert</button>
+          <div class="menu-sep"></div>
+          <button type="button" data-ev="fog_descends"><i class="mi fog">◌</i> Hour 12: Fog descends</button>
+          <button type="button" data-ev="step"><i class="mi">＋</i> Advance +15 minutes</button>
+        </div>
+      </div>
     </div>
   </header>
-  <div class="map-label"><span class="eyebrow">LIVE FIELD MAP</span><b>Nilgiri Biosphere Reserve</b><span class="coordinates">11.50° N&nbsp; / &nbsp;76.50° E</span></div>
-  <div class="map-controls" aria-label="Map controls"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><span></span><button id="recenter" aria-label="Recenter map">◎</button></div>
-  <div class="map-legend"><span><i class="legend-pod"></i> Sensor pod</span><span><i class="legend-gateway"></i> Gateway</span><span><i class="legend-hot"></i> Satellite hotspot</span></div>
-  <aside id="sheet"><div class="panel-top"><span class="eyebrow">FIELD OPERATIONS</span><span class="panel-live"><i></i> LIVE</span></div><div class="sk"><i></i><i></i><i></i><i></i></div><div class="body" id="body"></div></aside>
-  <div class="card" id="card"></div>
-  <footer id="stat"><span class="footer-pulse"></span> Connecting to field network… <span class="map-credit">MAP DATA · OSM / BUNDLED TERRAIN · NASA FIRMS SAMPLE</span></footer>
+
+  <!-- TOP-LEFT FIELD MAP BADGE + BASEMAP SWITCHER + LAYERS POPOVER -->
+  <div class="hud-tl">
+    <div class="map-label">
+      <span class="eyebrow"><i class="dot-sm"></i>LIVE FIELD MAP</span>
+      <b>Nilgiri Biosphere Reserve</b>
+      <span class="coordinates" id="coords">11.50° N &nbsp;/&nbsp; 76.50° E</span>
+    </div>
+
+    <div class="map-style-row">
+      <nav class="seg seg-sm" id="basemaps" role="group" aria-label="Basemap style">
+        <i class="pill" aria-hidden="true"></i>
+        <button type="button" data-bm="google_sat" class="on">Satellite</button>
+        <button type="button" data-bm="google_topo">Topo</button>
+        <button type="button" data-bm="nasa_viirs">NASA VIIRS</button>
+        <button type="button" data-bm="offline_relief">Relief</button>
+      </nav>
+
+      <div class="menuwrap layer-wrap">
+        <button type="button" class="hud-pill" id="lbtn" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>Layers</span>
+        </button>
+        <div class="menu origin-menu layers-menu" id="lmenu" role="dialog" aria-label="Map overlays">
+          <div class="menu-head">OVERLAY LAYERS</div>
+          <label class="lcheck"><span>Reserves &amp; boundaries</span><span class="sw"><input type="checkbox" id="lyr-res" checked /><u></u></span></label>
+          <label class="lcheck"><span>Roads &amp; settlements</span><span class="sw"><input type="checkbox" id="lyr-road" checked /><u></u></span></label>
+          <label class="lcheck"><span>LoRa mesh links</span><span class="sw"><input type="checkbox" id="lyr-link" checked /><u></u></span></label>
+          <label class="lcheck"><span>MEMS sensor radii</span><span class="sw"><input type="checkbox" id="lyr-rad" checked /><u></u></span></label>
+          <label class="lcheck"><span>NASA FIRMS hotspots</span><span class="sw"><input type="checkbox" id="lyr-fire" checked /><u></u></span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM-LEFT ZOOM STACK & VERTICAL LEGEND -->
+  <div class="map-controls" aria-label="Map zoom controls">
+    <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+    <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (-)">−</button>
+    <span></span>
+    <button type="button" id="recenter" aria-label="Recenter map" title="Recenter Nilgiris">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
+    </button>
+  </div>
+
+  <div class="map-legend" aria-label="Map legend">
+    <span><i class="legend-pod"></i>Sensor Pod</span>
+    <span><i class="legend-gateway"></i>Gateway</span>
+    <span><i class="legend-hot"></i>Satellite Hotspot</span>
+  </div>
+
+  <!-- SELECTED POD TOOLTIP CARD -->
+  <div class="card" id="card" aria-live="polite"></div>
+
+  <!-- RIGHT FLOATING OPERATIONS SHEET -->
+  <aside id="sheet">
+    <div class="panel-top">
+      <div class="panel-title-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span class="eyebrow">FIELD OPERATIONS</span>
+      </div>
+      <span class="panel-live"><i></i>LIVE</span>
+    </div>
+
+    <div class="sk" aria-hidden="true">
+      <div class="sk-row-3"><i></i><i></i><i></i></div>
+      <div class="sk-block"></div>
+      <div class="sk-block short"></div>
+      <div class="sk-btn"></div>
+    </div>
+
+    <div class="body" id="body"></div>
+  </aside>
+
+  <!-- FULL-WIDTH BOTTOM STATUS STRIP -->
+  <footer id="stat">
+    <div class="stat-left">
+      <span class="footer-pulse" aria-hidden="true"></span>
+      <span class="stat-state">FIELD NETWORK CONNECTED</span>
+      <span class="stat-sep">|</span>
+      <span id="stat-msg">Syncing mesh telemetry…</span>
+    </div>
+    <div class="stat-right" id="stat-src">
+      <span>MAP DATA · GOOGLE SATELLITE / NASA FIRMS / OSM</span>
+      <span class="info-ic" title="Uses Google/NASA Worldview tiles with local Nilgiris hillshade & NASA FIRMS sample CSV fallback">i</span>
+    </div>
+  </footer>
+
   <script src="/static/app.js" defer></script>
-</body></html>
+</body>
+</html>
